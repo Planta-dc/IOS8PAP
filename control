@@ -1,7 +1,9 @@
 Package: dev.example.ios8starter
-Name: iOS 8 Starter
-Version: 1.0.0
+Name: Photo Viewer
+Version: 1.1.0
 Architecture: iphoneos-arm
-Description: Minimal Objective-C UIKit starter app targeting iOS 8.
+Description: A pinch-to-zoom photo viewer for iOS 8, with a bundled sample gallery and photo-library import.
+Depends: firmware (>= 8.0)
+Section: Photography
 Maintainer: Project Maintainer
 Author: Project Author
