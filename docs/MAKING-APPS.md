@@ -178,6 +178,13 @@ only. No storyboards, no XIBs, no Swift.
 Icon and launch-image file names must match between `Info.plist` and `Resources/`;
 CI checks exactly that (`Validate bundle metadata`) and fails on a missing file.
 
+**Assets.** This project ships no photography and no generated imagery. Every icon and
+launch image is drawn by `tools/make-assets.sh` from ImageMagick primitives, and the
+README picture is drawn by `tools/make-preview.sh`. Editing a shape means editing one
+line of a shell script, and the result is reproducible and license-free. If you do need
+a test photo inside the app, use one with a clear licence (public domain or CC0) and
+record where it came from — do not drop in an unattributed image.
+
 ---
 
 ## 4. Build
