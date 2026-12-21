@@ -278,9 +278,11 @@ What a run does:
    with the output captured to `build.log`;
 7. reads the built binary's load commands and asserts every slice declares
    minimum iOS 8.0, and its fat header and asserts every requested slice exists;
-8. prints `dpkg-deb --info/--contents`, writes SHA-256 sums, uploads
-   `TraceLock-iOS8-<format>-<archs>-<sdk>` (package + log, 14 days) and writes a
-   step summary.
+8. prints `dpkg-deb --info/--contents` and the SHA-256, then uploads
+   `TraceLock-iOS8-<format>-<archs>-<sdk>` containing **only the package** — no
+   checksum file, no build log, and never both formats. GitHub wraps every artifact
+   in a `.zip`, so a `deb` run gives you one `.deb` inside one `.zip`. A step also
+   fails the run if `packages/` holds anything other than that single package.
    If the build fails, the last lines of `build.log` are pushed into the job's
    annotations, because the raw job log is not reachable from every environment.
 

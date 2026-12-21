@@ -573,10 +573,21 @@ jobs:
             echo "::error::make package produced nothing in packages/"
             exit 1
           fi
+          stray="$(ls -1 packages/ | grep -v -E '\.(deb|ipa)$' || true)"
+          if [ -n "$stray" ]; then
+            echo "::error::packages/ contains files other than the package itself:"
+            echo "$stray"
+            exit 1
+          fi
+          if [ ${#packages[@]} -ne 1 ]; then
+            echo "::error::expected exactly one package in packages/, found ${#packages[@]}:"
+            printf '  %s\n' "${packages[@]}"
+            exit 1
+          fi
           for file in "${packages[@]}"; do
             echo "==> $file"
             ls -lh "$file"
-            sha256sum "$file" | tee "$file.sha256"
+            echo "sha256: $(sha256sum "$file" | cut -d' ' -f1)"
           done
           for deb in packages/*.deb; do
             echo "==> dpkg-deb --info"
@@ -630,16 +641,13 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload package and build log
+      # Exactly one file goes into the artifact: the package for the format that was
+      # asked for. No sidecar checksums, no build log, no second format.
+      - name: Upload the package
         if: success()
         uses: actions/upload-artifact@v4
         with:
           name: TraceLock-iOS8-${{ inputs.package_format }}-${{ inputs.archs }}-${{ inputs.sdk }}
-          path: |
-            packages/*.deb
-            packages/*.deb.sha256
-            packages/*.ipa
-            packages/*.ipa.sha256
-            build.log
+          path: packages/*.${{ inputs.package_format }}
           if-no-files-found: error
           retention-days: 14
