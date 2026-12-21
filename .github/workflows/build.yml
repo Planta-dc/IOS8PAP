@@ -356,7 +356,7 @@ jobs:
           echo "THEOS      : $THEOS"
           echo "clang      : $(command -v clang || echo MISSING)"
           echo "ldid       : $(command -v ldid || echo MISSING)"
-          echo "make       : $(make --version | head -n1)"
+          echo "make       : $(make --version | sed -n '1p')"
           echo "SDKs       : $(ls -1 "$THEOS/sdks" | tr '\n' ' ')"
           echo "toolchain  : $(ls -d "$THEOS/toolchain/linux/iphone" 2>/dev/null || echo MISSING)"
 
@@ -573,20 +573,36 @@ jobs:
             echo "::error::make package produced nothing in packages/"
             exit 1
           fi
+          stray="$(ls -1 packages/ | grep -v -E '\.(deb|ipa)$' || true)"
+          if [ -n "$stray" ]; then
+            echo "::error::packages/ contains files other than the package itself:"
+            echo "$stray"
+            exit 1
+          fi
+          if [ ${#packages[@]} -ne 1 ]; then
+            echo "::error::expected exactly one package in packages/, found ${#packages[@]}:"
+            printf '  %s\n' "${packages[@]}"
+            exit 1
+          fi
           for file in "${packages[@]}"; do
             echo "==> $file"
             ls -lh "$file"
-            sha256sum "$file" | tee "$file.sha256"
+            echo "sha256: $(sha256sum "$file" | cut -d' ' -f1)"
           done
           for deb in packages/*.deb; do
             echo "==> dpkg-deb --info"
             dpkg-deb --info "$deb"
             echo "==> dpkg-deb --contents (first 30 entries)"
-            dpkg-deb --contents "$deb" | head -n 30
+            # Read the listing in full first: `dpkg-deb | head` dies of SIGPIPE on
+            # packages with more than 30 entries, and `set -o pipefail` turns that
+            # into a failed job.
+            contents="$(dpkg-deb --contents "$deb")"
+            printf '%s\n' "$contents" | head -n 30
           done
           for ipa in packages/*.ipa; do
             echo "==> unzip -l $ipa (first 30 entries)"
-            unzip -l "$ipa" | head -n 30
+            listing_raw="$(unzip -l "$ipa")"      # same SIGPIPE trap as above
+            printf '%s\n' "$listing_raw" | head -n 30
             listing="$(unzip -Z1 "$ipa")"
             app="$(printf '%s\n' "$listing" | sed -n 's#^\(Payload/[^/]*\.app\)/$#\1#p' | head -n1)"
             if [ -z "$app" ]; then
@@ -630,16 +646,13 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload package and build log
+      # Exactly one file goes into the artifact: the package for the format that was
+      # asked for. No sidecar checksums, no build log, no second format.
+      - name: Upload the package
         if: success()
         uses: actions/upload-artifact@v4
         with:
           name: TraceLock-iOS8-${{ inputs.package_format }}-${{ inputs.archs }}-${{ inputs.sdk }}
-          path: |
-            packages/*.deb
-            packages/*.deb.sha256
-            packages/*.ipa
-            packages/*.ipa.sha256
-            build.log
+          path: packages/*.${{ inputs.package_format }}
           if-no-files-found: error
           retention-days: 14
