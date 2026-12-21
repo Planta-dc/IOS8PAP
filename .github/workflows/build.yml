@@ -199,6 +199,14 @@ jobs:
           export THEOS="$HOME/theos"
           export PATH="$THEOS/bin:$THEOS/toolchain/linux/iphone/bin:$PATH"
 
+          echo "==> environment"
+          echo "THEOS      : $THEOS"
+          echo "clang      : $(command -v clang || echo MISSING)"
+          echo "ldid       : $(command -v ldid || echo MISSING)"
+          echo "make       : $(make --version | head -n1)"
+          echo "SDKs       : $(ls -1 "$THEOS/sdks" | tr '\n' ' ')"
+          echo "toolchain  : $(ls -d "$THEOS/toolchain/linux/iphone" 2>/dev/null || echo MISSING)"
+
           case "$ARCH_PROFILE" in
             all-three)    ARCHS_VALUE="armv7 armv7s arm64" ;;
             armv7-arm64)  ARCHS_VALUE="armv7 arm64" ;;
@@ -222,6 +230,34 @@ jobs:
             ARCHS="$ARCHS_VALUE" \
             PACKAGE_FORMAT="$FORMAT" \
             "${EXTRA[@]}" 2>&1 | tee build.log
+
+      # The job log itself is served from blob storage, so a failure there is not
+      # readable everywhere. Annotations are, so push the tail of build.log into
+      # them: the compiler's actual complaint then shows up on the run page and
+      # in `gh api repos/.../check-runs/<id>/annotations`.
+      - name: Report the build failure in the job annotations
+        if: failure()
+        run: |
+          set -uo pipefail
+          if [ ! -s build.log ]; then
+            echo "::error title=No build log::build.log was not created, or is empty"
+            exit 0
+          fi
+          total=$(wc -l < build.log)
+          echo "build.log has $total line(s); reporting the last few in chunks of 30"
+          start=$(( total > 90 ? total - 89 : 1 ))
+          emitted=0
+          while [ "$start" -le "$total" ]; do
+            stop=$(( start + 29 ))
+            msg=$(sed -n "${start},${stop}p" build.log \
+                  | sed -e 's/%/%25/g' -e 's/\r$//' -e 's/$/%0A/' \
+                  | tr -d '\n')
+            echo "::error title=build.log lines ${start}-${stop}::${msg}"
+            start=$(( stop + 1 ))
+            emitted=$(( emitted + 1 ))
+            if [ "$emitted" -ge 3 ]; then break; fi
+          done
+          exit 0
 
       # The whole point of this workflow: prove the artifact is an iOS 8 build
       # rather than trusting the Makefile to have done it.
