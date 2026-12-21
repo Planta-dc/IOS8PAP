@@ -370,7 +370,10 @@ jobs:
           "$objdir/decode_test" \
             Tests/webp/fixture.webp \
             Tests/webp/fixture-alpha.webp \
-            Resources/Icon.png
+            Resources/Icon.png | tee "$objdir/report.txt"
+
+          summary=$(grep -E '^(ok|FAIL)' "$objdir/report.txt" | tr '\n' ';' | sed 's/;/; /g')
+          echo "::notice title=WebP decoder (vendor/libwebp, built for the runner)::${summary}"
 
       - name: Build the iOS 8.0 package
         env:
@@ -618,6 +621,9 @@ jobs:
                     + ', '.join(absent))
               sys.exit(1)
           print('webp decoder: linked into the app')
+          print('::notice title=WebP decoder in the iOS binary::'
+                + ', '.join(name.decode() + ' present' for name in wanted)
+                + ' -- %d bytes for all slices' % len(data))
           PY
 
       - name: Inspect the package
