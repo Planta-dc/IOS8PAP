@@ -32,13 +32,16 @@ on:
           - armv7-arm64      # armv7 arm64
           - arm64-only
       package_format:
-        description: Package format
+        description: >-
+          Package format. ipa = a normal app package you install on a device.
+          deb = a jailbroken-device package. The artifact contains one file in
+          the format chosen here.
         type: choice
         required: true
-        default: deb
+        default: ipa
         options:
-          - deb
           - ipa
+          - deb
       final_package:
         description: Build a release-style package (FINALPACKAGE=1)
         type: boolean
