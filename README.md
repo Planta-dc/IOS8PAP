@@ -44,10 +44,9 @@ repository's own mistakes.
 ├── Resources/
 │   ├── Info.plist                Bundle id, icons, orientations, usage strings
 │   ├── Icon*.png                 App icon, 15 sizes (57…180)
-│   ├── Default*.png              Launch images, 9 sizes (no storyboard)
-│   └── Images/demo.jpg           Built-in line-art demo photo
+│   └── Default*.png              Launch images, 9 sizes, flat colour (no artwork)
 ├── tools/
-│   ├── make-assets.sh            Regenerates icons, launch images, demo photo
+│   ├── make-assets.sh            Regenerates the icons and launch images
 │   └── art/                      Artwork masters (not tracked, ~27 MB)
 ├── .github/workflows/build.yml   Manual-dispatch CI: builds a .deb/.ipa
 ├── docs/MAKING-APPS.md           How to build an iOS 8 app this way, start to finish
@@ -471,8 +470,8 @@ are worth verifying on your device:
   brief's toolbar list has no entry point for it.
 - "Brightness/Contrast slider" is implemented as **two sliders** (brightness and
   contrast) next to opacity, which is clearer than one combined control.
-- A **bundled line-art demo photo** is shown when nothing is saved yet, so a
-  fresh install has something worth tracing. It is replaced by the first photo
-  you open.
+- **No bundled photos.** A fresh install opens on the empty state ("Tap Open to
+  choose a photo") and nothing else; the app ships only its icon and nine flat
+  launch images.
 - `INSTALL_PATH` is `/Applications` (rootful jailbreak layout), matching the
   `.deb` instructions above.

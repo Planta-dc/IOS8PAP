@@ -89,7 +89,7 @@ MyApp/
 ├── Resources/
 │   ├── Info.plist           bundle id, icons, orientations, usage strings
 │   ├── Icon*.png            app icon in every size
-│   └── Default*.png         launch images (no storyboard)
+│   └── Default*.png         launch images (no storyboard; may be flat colour)
 └── .github/workflows/build.yml
 ```
 
@@ -169,7 +169,7 @@ Minimum keys that matter:
 | `UISupportedInterfaceOrientations` | all four | orientation is frozen at runtime instead |
 | `UIStatusBarStyle` / `UIViewControllerBasedStatusBarAppearance` | `UIStatusBarStyleLightContent` / `NO` | |
 | `CFBundleIcons` / `CFBundleIcons~ipad` | `Icon`, `Icon-72`, `Icon-Small`, … | only the names; files live in `Resources/` |
-| `UILaunchImages` | `Default`, `Default@2x`, `Default-568h@2x`, … | iOS 8 launches with images, not a storyboard |
+| launch images (`Default.png`, `Default@2x.png`, `Default-568h@2x.png`, …) | any image | iOS 8 launches from images, not a storyboard. **Skipping them is not an option:** with no launch image iOS 8 assumes a 320×480 screen and letterboxes the app. Flat-colour files of the right sizes cost a few hundred bytes each |
 | `NSPhotoLibraryUsageDescription` | a sentence | required from iOS 8 when touching the photo library |
 
 **No `UIMainStoryboardFile`, no `NSMainNibFile`** — this project is programmatic UIKit

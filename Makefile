@@ -45,8 +45,8 @@ ADDITIONAL_OBJCFLAGS += -Wunguarded-availability
 TraceLock_INSTALL_PATH = /Applications
 
 # Resources/ is the default resource directory. Theos copies its contents into
-# TraceLock.app, so the icons and Default*.png launch images land at the bundle
-# root and the built-in demo photo ends up in TraceLock.app/Images/.
+# TraceLock.app, so the icons and the Default*.png launch images land at the
+# bundle root, which is where iOS looks for them.
 TraceLock_RESOURCE_DIRS = Resources
 
 include $(THEOS_MAKE_PATH)/application.mk
