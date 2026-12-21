@@ -10,4 +10,11 @@
  recognizers ever see them.
  */
 @interface TouchShieldView : UIView
+
+/// Called when three fingers are held for two seconds. A way out of lock mode that
+/// needs neither the accelerometer nor the volume buttons, for the case where the
+/// device has lost both (see the resume handling in RootViewController). It is
+/// invisible: nothing is added to the screen, so the locked view is unchanged.
+@property (nonatomic, copy) void (^fallbackUnlockHandler)(void);
+
 @end

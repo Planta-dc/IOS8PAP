@@ -471,6 +471,13 @@ shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)otherG
 }
 
 - (void)lockTapped:(id)sender {
+    if (self.mode == TLModeLocked) {
+        // Should be unreachable: the toolbar is hidden and non-interactive while
+        // locked. Logged rather than silently ignored, because a stray press here
+        // would mean the interface and the state machine disagree.
+        NSLog(@"[TraceLock] Lock pressed while already locked; ignoring");
+        return;
+    }
     [self enterLockMode];
 }
 
@@ -689,6 +696,14 @@ didFinishPickingMediaWithInfo:(NSDictionary *)info {
     [self.view addSubview:self.touchShield];
     self.touchShield.frame = self.view.bounds;
     [self.view bringSubviewToFront:self.touchShield];
+    // Last resort, for when neither shake nor the volume buttons can be heard:
+    // three fingers held for two seconds. Nothing is drawn, so the locked screen
+    // looks exactly as it did, but a device that has lost both inputs can still
+    // be got out of lock mode without force-quitting the app.
+    __weak RootViewController *weakSelf = self;
+    self.touchShield.fallbackUnlockHandler = ^{
+        [weakSelf requestUnlockFromUserGesture];
+    };
 
     // Maximum brightness for tracing, with the previous value kept for later.
     self.savedBrightness = [UIScreen mainScreen].brightness;
@@ -703,6 +718,12 @@ didFinishPickingMediaWithInfo:(NSDictionary *)info {
         [self setNeedsStatusBarAppearanceUpdate];
         self.toolbarView.alpha = 0.0;
         [self layoutContent];
+    } completion:^(BOOL finished) {
+        // The screen can sleep in the middle of this fade, which leaves the
+        // animation unfinished: pin the end state rather than trusting it.
+        if (self.mode == TLModeLocked) {
+            self.toolbarView.alpha = 0.0;
+        }
     }];
 
     // Shake-to-unlock needs us in the responder chain.
@@ -750,6 +771,10 @@ didFinishPickingMediaWithInfo:(NSDictionary *)info {
         [self setNeedsStatusBarAppearanceUpdate];
         self.toolbarView.alpha = 1.0;
         [self layoutContent];
+    } completion:^(BOOL finished) {
+        if (self.mode != TLModeLocked) {
+            self.toolbarView.alpha = 1.0;
+        }
     }];
 
     [self persistState];
@@ -856,10 +881,110 @@ didFinishPickingMediaWithInfo:(NSDictionary *)info {
 }
 
 - (void)applicationDidBecomeActive:(NSNotification *)notification {
-    // Coming back while still locked: re-apply the tracing brightness.
-    if (self.mode == TLModeLocked && self.brightnessOverridden) {
+    [self reconcileStateAfterResume];
+}
+
+#pragma mark - Coming back from sleep or the background
+
+// Both unlock inputs are armed once, in enterLockMode: the view controller becomes
+// first responder (shake) and a VolumeWatcher starts an audio session (buttons).
+// Sleeping the device takes both away — the responder chain is torn down and iOS
+// deactivates the audio session — so waking up in lock mode used to leave a screen
+// that could not be unlocked at all. Everything here is about re-establishing those
+// two inputs and forcing the interface back into a known state, because a fade
+// interrupted by sleep does not necessarily finish.
+
+- (void)reconcileStateAfterResume {
+    if (self.mode == TLModeLocked) {
+        [self reassertLockedState];
+    } else {
+        [self reassertAdjustState];
+    }
+}
+
+- (void)reassertLockedState {
+    if (self.brightnessOverridden) {
         [UIScreen mainScreen].brightness = 1.0;
     }
+    [UIApplication sharedApplication].idleTimerDisabled = YES;
+
+    if (self.touchShield == nil) {
+        self.touchShield = [[TouchShieldView alloc] initWithFrame:self.view.bounds];
+        __weak RootViewController *weakSelf = self;
+        self.touchShield.fallbackUnlockHandler = ^{
+            [weakSelf requestUnlockFromUserGesture];
+        };
+    }
+    if (self.touchShield.superview != self.view) {
+        [self.view addSubview:self.touchShield];
+    }
+    self.touchShield.frame = self.view.bounds;
+    self.touchShield.hidden = NO;
+    self.touchShield.alpha = 1.0;
+    self.touchShield.userInteractionEnabled = YES;
+    [self.view bringSubviewToFront:self.touchShield];
+
+    self.traceImageView.userInteractionEnabled = NO;
+    for (UIGestureRecognizer *recognizer in self.traceImageView.gestureRecognizers) {
+        recognizer.enabled = NO;
+    }
+
+    self.toolbarView.userInteractionEnabled = NO;
+    [UIView performWithoutAnimation:^{
+        self.toolbarView.alpha = 0.0;
+        [self setNeedsStatusBarAppearanceUpdate];
+        [self layoutContent];
+    }];
+
+    [self becomeFirstResponder];
+    [self restartVolumeWatcher];
+
+    // Picking the phone up off a table shakes it; that must not unlock the screen
+    // on its own, so the guard window starts again from here.
+    self.lockTime = CACurrentMediaTime();
+}
+
+- (void)reassertAdjustState {
+    if (self.touchShield != nil) {
+        [self.touchShield removeFromSuperview];
+        self.touchShield = nil;
+    }
+
+    self.traceImageView.userInteractionEnabled = YES;
+    for (UIGestureRecognizer *recognizer in self.traceImageView.gestureRecognizers) {
+        recognizer.enabled = YES;
+    }
+
+    self.toolbarView.userInteractionEnabled = YES;
+    [UIView performWithoutAnimation:^{
+        self.toolbarView.alpha = 1.0;
+        [self setNeedsStatusBarAppearanceUpdate];
+        [self layoutContent];
+    }];
+
+    [self restoreBrightnessIfNeeded];
+    self.brightnessOverridden = NO;
+    [UIApplication sharedApplication].idleTimerDisabled = NO;
+
+    [self.volumeWatcher stop];
+    self.volumeWatcher = nil;
+}
+
+/// A fresh watcher, not a restarted one: after sleep the old one may be observing
+/// an MPVolumeView that the system has already replaced.
+- (void)restartVolumeWatcher {
+    self.volumeWatcher.delegate = nil;
+    [self.volumeWatcher stop];
+    self.volumeWatcher = nil;
+
+    VolumeWatcher *watcher = [[VolumeWatcher alloc] init];
+    watcher.delegate = self;
+    if (![watcher start]) {
+        NSLog(@"[TraceLock] volume watcher could not be re-armed after resuming; "
+              @"shake or the three-finger hold still unlock");
+        return;
+    }
+    self.volumeWatcher = watcher;
 }
 
 #pragma mark - Orientation and status bar

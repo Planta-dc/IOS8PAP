@@ -28,6 +28,7 @@ static const NSTimeInterval kEventDebounce = 0.25;
 @property (nonatomic, assign) BOOL suppressEvents;
 @property (nonatomic, assign) BOOL observingSession;
 @property (nonatomic, assign) BOOL observingSlider;
+@property (nonatomic, assign) BOOL observingInterruptions;
 @end
 
 @implementation VolumeWatcher
@@ -73,6 +74,7 @@ static const NSTimeInterval kEventDebounce = 0.25;
 
     [self attachVolumeView];
     [self beginObserving];
+    [self beginObservingInterruptions];
 
     // Park the volume in the middle so both buttons can produce a change.
     if (self.volumeSlider != nil) {
@@ -101,6 +103,7 @@ static const NSTimeInterval kEventDebounce = 0.25;
 
     self.active = NO;
     [self endObserving];
+    [self endObservingInterruptions];
 
     [self.volumeView removeFromSuperview];
     self.volumeView = nil;
@@ -185,6 +188,82 @@ static const NSTimeInterval kEventDebounce = 0.25;
                                                 context:TLVolumeObserverContext];
     }
     self.observingSession = NO;
+}
+
+#pragma mark - Interruptions (sleep, calls, alarms)
+
+- (void)beginObservingInterruptions {
+    if (self.observingInterruptions) {
+        return;
+    }
+    [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(handleSessionInterruption:)
+                                                 name:AVAudioSessionInterruptionNotification
+                                               object:nil];
+    self.observingInterruptions = YES;
+}
+
+- (void)endObservingInterruptions {
+    if (!self.observingInterruptions) {
+        return;
+    }
+    [[NSNotificationCenter defaultCenter] removeObserver:self
+                                                    name:AVAudioSessionInterruptionNotification
+                                                  object:nil];
+    self.observingInterruptions = NO;
+}
+
+- (void)handleSessionInterruption:(NSNotification *)notification {
+    if (!self.active) {
+        return;
+    }
+    NSNumber *type = notification.userInfo[AVAudioSessionInterruptionTypeKey];
+    if ([type integerValue] != AVAudioSessionInterruptionTypeEnded) {
+        // The buttons cannot be observed while the session is taken away; nothing
+        // to do until iOS hands it back.
+        return;
+    }
+    [self reactivateSession];
+}
+
+/// Rebuilds what an interruption tore down: an active session, an attached
+/// MPVolumeView, working observations, and the parked volume. Without this the
+/// volume buttons go dead after a phone call — or after the screen sleeps.
+- (void)reactivateSession {
+    NSError *error = nil;
+    AVAudioSession *session = [AVAudioSession sharedInstance];
+    [session setCategory:AVAudioSessionCategoryAmbient error:NULL];
+    if (![session setActive:YES error:&error]) {
+        NSLog(@"[TraceLock] could not reactivate the audio session after an "
+              @"interruption: %@", error);
+        return;
+    }
+
+    if (self.volumeView.superview == nil) {
+        [self attachVolumeView];
+    }
+    if (self.volumeSlider == nil) {
+        self.volumeSlider = [self firstSliderInView:self.volumeView];
+    }
+
+    // Re-observe from scratch: an interrupted MPVolumeView can be replaced by the
+    // system, and observing a stale slider produces no events at all.
+    [self endObserving];
+    [self beginObserving];
+
+    self.suppressEvents = YES;
+    if (self.volumeSlider != nil) {
+        self.volumeSlider.value = kParkedVolume;
+        self.lastVolume = self.volumeSlider.value;
+    } else {
+        self.lastVolume = session.outputVolume;
+    }
+    [NSObject cancelPreviousPerformRequestsWithTarget:self
+                                             selector:@selector(liftSuppression)
+                                               object:nil];
+    [self performSelector:@selector(liftSuppression)
+               withObject:nil
+               afterDelay:kWriteSuppressionWindow];
 }
 
 #pragma mark - Notifications
