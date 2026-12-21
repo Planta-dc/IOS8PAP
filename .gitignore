@@ -1,0 +1,10 @@
+# Theos build output
+.theos/
+packages/
+obj/
+*.deb
+*.ipa
+
+# macOS cruft
+.DS_Store
+__MACOSX/

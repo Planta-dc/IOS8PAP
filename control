@@ -1,0 +1,7 @@
+Package: dev.example.ios8starter
+Name: iOS 8 Starter
+Version: 1.0.0
+Architecture: iphoneos-arm
+Description: Minimal Objective-C UIKit starter app targeting iOS 8.
+Maintainer: Project Maintainer
+Author: Project Author
