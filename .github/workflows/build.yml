@@ -430,6 +430,23 @@ jobs:
             echo "==> dpkg-deb --contents (first 30 entries)"
             dpkg-deb --contents "$deb" | head -n 30
           done
+          for ipa in packages/*.ipa; do
+            echo "==> unzip -l $ipa (first 30 entries)"
+            unzip -l "$ipa" | head -n 30
+            listing="$(unzip -Z1 "$ipa")"
+            app="$(printf '%s\n' "$listing" | sed -n 's#^\(Payload/[^/]*\.app\)/$#\1#p' | head -n1)"
+            if [ -z "$app" ]; then
+              echo "::error::the .ipa has no Payload/<name>.app directory, so no installer will accept it"
+              exit 1
+            fi
+            for required in "$app/Info.plist" "$app/TraceLock"; do
+              if ! printf '%s\n' "$listing" | grep -qx "$required"; then
+                echo "::error::the .ipa is missing $required"
+                exit 1
+              fi
+            done
+            echo "OK: $app contains Info.plist and the TraceLock executable"
+          done
 
       - name: Summarise
         if: always()
