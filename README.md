@@ -14,6 +14,12 @@ whole process — toolchain setup, Makefile, iOS 8 API rules, the four checks th
 build really is an iOS 8 build, packaging, CI and an error catalogue taken from this
 repository's own mistakes.
 
+![TraceLock interface schematic](docs/preview.png)
+
+*Schematic of the Adjust screen, not a screenshot: `tools/make-preview.sh` draws it
+from rectangles, curves and text with ImageMagick, so it stays in step with the UI and
+contains no photography or generated imagery.*
+
 ## What it does
 
 | Feature | Behaviour |
@@ -46,10 +52,12 @@ repository's own mistakes.
 │   ├── Icon*.png                 App icon, 15 sizes (57…180)
 │   └── Default*.png              Launch images, 9 sizes, flat colour (no artwork)
 ├── tools/
-│   ├── make-assets.sh            Regenerates the icons and launch images
-│   └── art/                      Artwork masters (not tracked, ~27 MB)
+│   ├── make-assets.sh            Draws the icons and launch images (ImageMagick)
+│   └── make-preview.sh           Draws docs/preview.png, the picture above
 ├── .github/workflows/build.yml   Manual-dispatch CI: builds a .deb/.ipa
-├── docs/MAKING-APPS.md           How to build an iOS 8 app this way, start to finish
+├── docs/
+│   ├── MAKING-APPS.md            How to build an iOS 8 app this way, start to finish
+│   └── preview.png               Interface schematic (generated, not a screenshot)
 └── README.md
 ```
 
