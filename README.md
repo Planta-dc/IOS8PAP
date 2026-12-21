@@ -262,6 +262,41 @@ Things worth knowing:
 - If the prebuilt toolchain ever stops running on `ubuntu-latest`, pin
   `runs-on: ubuntu-22.04`.
 
+## Building for 32-bit devices (armv7 / armv7s)
+
+This is the default, not an option: `ARCHS = armv7 armv7s arm64` in the Makefile,
+and the workflow's default `archs` input is `all-three`.
+
+```sh
+make clean package SDK_VERSION=9.3 ARCHS="armv7 armv7s arm64" DEPLOYMENT_TARGET=8.0
+```
+
+**Which SDKs still ship 32-bit slices** (this is the SDK ceiling, not the
+deployment target):
+
+| SDK | armv7 / armv7s | Notes |
+|---|---|---|
+| `iPhoneOS9.3` | yes | oldest SDK Theos publishes — **default** |
+| `iPhoneOS10.3` | yes | |
+| `iPhoneOS11.4` | yes | |
+| `iPhoneOS12.4` | yes | |
+| `iPhoneOS13.7` | yes | last SDK with 32-bit slices |
+| `iPhoneOS14.5` and newer | **no** | arm64 only; the workflow refuses these for 32-bit builds |
+
+There is **no iOS 8.x SDK** in Theos' SDK repository — 9.3 is the oldest. That is
+fine for an iOS 8 app: compile against 9.3, declare a deployment target of 8.0.
+An SDK only has to be **≥** the deployment target.
+
+The workflow proves the 32-bit claim rather than trusting `ARCHS`: it reads the
+Mach-O slices out of the binary it just built and **fails if a requested slice is
+missing**, e.g.
+
+```
+slices found   : arm64
+slices expected: armv7 armv7s arm64
+::error::missing architecture slice(s): armv7, armv7s
+```
+
 ## Test checklist
 
 Adjust mode
