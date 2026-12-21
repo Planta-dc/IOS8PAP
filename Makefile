@@ -22,17 +22,35 @@ INSTALL_TARGET_PROCESSES = TraceLock
 include $(THEOS)/makefiles/common.mk
 
 APPLICATION_NAME = TraceLock
+# libwebp is compiled into the app from the vendored sources below: iOS before 14
+# has no WebP decoder of its own, and this app runs on 8.0. Only the decoder half
+# of libwebp is vendored (no encoder, no mux/demux, no CLI) so the extra weight is
+# the decoder and nothing else. Upstream is BSD-3-Clause; see vendor/libwebp.
+WEBP_DIR = vendor/libwebp
+
 TraceLock_FILES = main.m \
                   AppDelegate.m \
                   RootViewController.m \
                   TraceImageView.m \
                   TouchShieldView.m \
                   VolumeWatcher.m \
-                  HelpViewController.m
+                  HelpViewController.m \
+                  WebPImage.m \
+                  $(wildcard $(WEBP_DIR)/src/dec/*.c) \
+                  $(wildcard $(WEBP_DIR)/src/utils/*.c) \
+                  $(wildcard $(WEBP_DIR)/src/dsp/*.c)
 
 TraceLock_FRAMEWORKS = UIKit Foundation CoreGraphics CoreImage AVFoundation \
                        MediaPlayer QuartzCore
-TraceLock_CFLAGS = -fobjc-arc
+TraceLock_CFLAGS = -fobjc-arc -DHAVE_LIBWEBP=1 -I$(WEBP_DIR) -I$(WEBP_DIR)/src \
+                   -Wno-error
+
+# Theos turns on -Wall -Werror for everything, and C sources get only $(_CFLAGS),
+# so third-party C cannot be given quieter flags on its own. -Wno-error above drops
+# the blanket -Werror, and the next line puts the one diagnostic that actually
+# protects iOS 8 back to fatal. It is applied after ADDITIONAL_OBJCFLAGS, so a call
+# to a post-8.0 API still fails the build.
+TraceLock_OBJCFLAGS = -Werror=unguarded-availability
 
 # Mechanical iOS 8 guard. The app is compiled against a newer SDK than it runs on,
 # so "it compiled" says nothing about iOS 8: a call to an API introduced in iOS 9

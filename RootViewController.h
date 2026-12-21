@@ -16,4 +16,14 @@
  rest of the class only reacts to the mode.
  */
 @interface RootViewController : UIViewController
+
+/// Opens bytes handed over by another app ("Open in TraceLock"), which is the only
+/// way a WebP can reach the app: the photo library never offers one. Decoding
+/// happens on a background queue and the result goes through the ordinary
+/// `adoptImage:` path, so it is stored as JPEG like every other photo.
+///
+/// Returns immediately: decoding runs on a background queue and the outcome is
+/// reported by a message if the data cannot be read.
+- (void)openImageData:(NSData *)data;
+
 @end

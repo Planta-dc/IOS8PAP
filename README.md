@@ -47,6 +47,9 @@ contains no photography or generated imagery.*
 ├── TouchShieldView.h / .m        Transparent full-screen touch swallower
 ├── VolumeWatcher.h / .m          AVAudioSession KVO + off-screen MPVolumeView
 ├── HelpViewController.h / .m     Guided Access explainer
+├── WebPImage.h / .m              In-memory WebP decode (no temp file, no JPEG pass)
+├── vendor/libwebp/               libwebp's decoder, vendored as C source (BSD-3-Clause)
+├── Tests/webp/                   decode_test.c + two .webp fixtures used by CI
 ├── Resources/
 │   ├── Info.plist                Bundle id, icons, orientations, usage strings
 │   ├── Icon*.png                 App icon, 15 sizes (57…180)
@@ -76,30 +79,40 @@ not what the 12.4 SDK could:
 | TIFF (`.tif`, `.tiff`) | yes | converted to JPEG |
 | BMP / DIB | yes | converted to JPEG |
 | HEIC / HEIF | **no** | decoding arrived in iOS 11. On iOS 11+ the picker hands over a `UIImage`, so it works there without changes |
-| WebP | **not with this build** | iOS has no WebP decoder before 14; linkable via libwebp, see below |
+| WebP (`.webp`) | **yes** | decoded by the bundled libwebp, in memory; opened from another app, since the photo library never offers one |
 | JPEG 2000 | **no** | macOS only |
 | RAW / DNG | **no** | needs `CIRAWFilter` from iOS 10 |
 | SVG, PDF | **no** | not decodable by `UIImage` |
 
 ### WebP
 
-iOS cannot decode WebP before iOS 14 — that is the system `ImageIO` decoder, and this
-build does not link one of its own. But nothing stops a Theos app from decoding it
-itself, which is what "Theos has WebP support" amounts to:
+iOS has no WebP decoder before iOS 14, so the app brings its own: libwebp's decoder is
+vendored under `vendor/libwebp` and compiled into the binary (see `WebPImage.m`). That
+works on stock iOS 8, on a jailbroken device, and on every iOS in between, because
+nothing is looked up at runtime and there is no `Depends:` to satisfy.
 
-- **Static**: build `libwebpdecoder.a` for `armv7`, `armv7s` and `arm64`, add
-  `-lwebpdecoder` plus the header path, and decode bytes to RGBA before handing pixels
-  to `UIImage`. Works on stock iOS 8, costs roughly 200–300 KB of decoder.
-- **Dynamic**: link the bootstrap's shared library (`-lwebp`, `Depends: libwebp7` in
-  `control`) — Procursus ships `libwebp7`/`libwebp-dev`, and Elucubratus-style
-  bootstraps have carried libwebp for years. No extra size, but only works where that
-  package is installed.
+What happens to a `.webp`:
 
-Theos bundles neither — `$THEOS/vendor/lib` and `$THEOS/vendor/include` are empty
-submodule placeholders — so the library has to come from one of the two routes above.
-Linking either one is a small change; what is missing is a way to *open* a `.webp`,
-since `UIImagePickerController` only offers photos the library already understands. That
-needs `UIDocumentPickerViewController` (available since iOS 8) or an "Open in" handler.
+1. Another app hands it over — "Open in TraceLock" from Mail, Safari, Files, or any file
+   manager. There is no photo-library route, because `UIImagePickerController` only
+   offers what the system already understands.
+2. `AppDelegate` reads the bytes on a background queue (security-scoped access included),
+   and `WebPImage` decodes them straight to pixels. **Nothing is written to disk**: no
+   temporary `.jpg`, no copy of the file.
+3. The pixels go through the ordinary `adoptImage:` path, so the single lossy step is the
+   existing `UIImageJPEGRepresentation(image, 0.92)` that stores `Documents/tracelock-photo.jpg`.
+
+Decoding is `WebPDecodeRGBA` plus a premultiply pass (Core Graphics wants premultiplied
+alpha; WebP hands back straight alpha), and a header check rejects anything over 40 MP
+before a buffer is allocated. Both `VP8` and `VP8L` are handled, with or without alpha.
+
+The vendored copy is decode-only — no encoder, no mux/demux, no CLI, 36 source files —
+because nothing here writes WebP. Upstream is BSD-3-Clause (`vendor/libwebp/COPYING`).
+
+CI proves it two ways rather than asserting it: `Tests/webp/decode_test.c` builds the
+vendored sources for the runner and decodes real fixtures (one opaque, one with alpha,
+plus a PNG that must be rejected), and after the iOS build a step scans the binary for
+`WebPDecodeRGBA`.
 
 Two consequences worth knowing: a transparent PNG traces as black, because JPEG has no
 alpha channel; and an animated GIF traces as one still frame. Both are decided by

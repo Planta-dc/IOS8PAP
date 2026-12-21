@@ -388,3 +388,36 @@ Apple says this SDK can build for iOS 8.0 — iphoneos12.4 allows deployment tar
 7. Run the CI workflow once with defaults, read the annotations, confirm green.
 8. Download the `.ipa`, install on a real iOS 8 device, and walk the in-app checklist.
 9. Only after step 8 succeeds, say "it works on iOS 8".
+
+## Bundling a third-party C library (the WebP case)
+
+iOS 8 cannot decode WebP; iOS 14 was the first to do it. If an app needs it anyway, the
+library has to travel with the app. This is how TraceLock does it, and the steps are the
+same for any C dependency:
+
+1. **Vendor decode-only sources.** Only the parts used are copied in: libwebp's `dec`,
+   `dsp`, `utils` and the four `enc` headers `dsp/lossless.h` needs by include. No
+   encoder, no mux/demux, no CLI. 36 files instead of a few hundred.
+2. **Add them to the target.** `$(wildcard vendor/libwebp/src/dec/*.c)` and friends in
+   `<instance>_FILES`. Theos compiles C sources per architecture and links them like any
+   other file, so `armv7`, `armv7s` and `arm64` are handled by the existing `ARCHS` line —
+   no fat `.a`, no `lipo`, no per-arch build step.
+3. **Fix the warning flags, not the code.** Theos sets `-Wall -Werror` globally, and C
+   sources receive only `<instance>_CFLAGS` (not `_CCFLAGS`), so per-language quieting is
+   not possible. `-Wno-error` in `<instance>_CFLAGS` lets old C compile, and
+   `<instance>_OBJCFLAGS = -Werror=unguarded-availability` restores the iOS 8 guard, since
+   instance flags come last on the command line.
+4. **Keep SIMD files that are optional at build time.** `*_sse2.c`, `*_neon.c`,
+   `*_mips*.c` self-guard on `WEBP_USE_*`; a generic file calls the NEON init when
+   `__ARM_NEON` is defined, so dropping `*_neon.c` breaks the link on ARM and nowhere
+   else. Host CI builds must undefine `__SSE2__` etc. (`-U__SSE2__`) to stay portable.
+5. **Prove it with a real file.** A host build of the same sources plus a committed
+   fixture, run in CI, catches a missing source file or a bad fixture. Then scan the
+   built binary for a decoder symbol to prove it was actually linked.
+6. **Respect the licence.** libwebp is BSD-3-Clause; `COPYING` and `PATENTS` ship next to
+   the sources.
+
+The one thing this cannot replace: an entry point. The photo library never offers a
+format the system cannot read, so the file has to arrive from another app — "Open in"
+via `CFBundleDocumentTypes` (plus a `UTImportedTypeDeclarations` entry so iOS recognises
+`.webp`), then `application:openURL:options:` and its iOS 8 counterpart.

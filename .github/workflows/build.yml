@@ -343,6 +343,38 @@ jobs:
           print('icons/launch images: all present')
           PY
 
+      # iOS 8 has no WebP decoder, so the app carries one: libwebp's decoder is
+      # vendored as C source and compiled in. This builds those exact sources for
+      # the runner and decodes real files with them, which catches a missing
+      # source file, a broken fixture, or a decoder that returns nothing.
+      - name: The bundled WebP decoder decodes real files
+        run: |
+          set -euo pipefail
+          objdir="$(mktemp -d)"
+          trap 'rm -rf "$objdir"' EXIT
+
+          sources=$(find vendor/libwebp/src -name '*.c' | sort)
+          echo "==> compiling $(echo "$sources" | wc -l) vendored source files for the runner"
+          for c in $sources; do
+            # Generic C only: the runner has SSE2 and the device has NEON, so the
+            # SIMD-specific files are compiled by the iOS build instead. Undefining
+            # the macros here keeps libwebp on its portable path.
+            cc -c -O2 -U__SSE2__ -U__SSE4_1__ -U__AVX2__ -U__ARM_NEON \
+               -Ivendor/libwebp -Ivendor/libwebp/src \
+               "$c" -o "$objdir/$(basename "$c" .c).o"
+          done
+          ar rcs "$objdir/libwebp-host.a" "$objdir"/*.o
+          cc -Ivendor/libwebp/src Tests/webp/decode_test.c \
+             "$objdir/libwebp-host.a" -o "$objdir/decode_test" -lm
+
+          "$objdir/decode_test" \
+            Tests/webp/fixture.webp \
+            Tests/webp/fixture-alpha.webp \
+            Resources/Icon.png | tee "$objdir/report.txt"
+
+          summary=$(grep -E '^(ok|FAIL)' "$objdir/report.txt" | tr '\n' ';' | sed 's/;/; /g')
+          echo "::notice title=WebP decoder (vendor/libwebp, built for the runner)::${summary}"
+
       - name: Build the iOS 8.0 package
         env:
           ARCH_PROFILE: ${{ inputs.archs }}
@@ -565,6 +597,33 @@ jobs:
                 % (target, ' '.join(found), target))
           if 'armv7' in found or 'armv7s' in found:
               print('OK: 32-bit slices present -- this package runs on armv7/armv7s devices')
+          PY
+
+      - name: The binary really contains the WebP decoder
+        run: |
+          set -euo pipefail
+          BIN="$(find .theos -type f -name TraceLock -perm -u+x 2>/dev/null | head -n1 || true)"
+          if [ -z "$BIN" ]; then
+            echo "::error::No built TraceLock binary found in .theos/"
+            exit 1
+          fi
+          echo "==> scanning $BIN for the vendored decoder"
+          python3 - "$BIN" <<'PY'
+          import pathlib, sys
+
+          data = pathlib.Path(sys.argv[1]).read_bytes()
+          wanted = (b'WebPDecodeRGBA', b'WebPGetInfo', b'WebPFree')
+          absent = [name.decode() for name in wanted if name not in data]
+          for name in wanted:
+              print('  %-16s %s' % (name.decode(), 'present' if name in data else 'MISSING'))
+          if absent:
+              print('::error::the app was linked without the vendored WebP decoder: '
+                    + ', '.join(absent))
+              sys.exit(1)
+          print('webp decoder: linked into the app')
+          print('::notice title=WebP decoder in the iOS binary::'
+                + ', '.join(name.decode() + ' present' for name in wanted)
+                + ' -- %d bytes for all slices' % len(data))
           PY
 
       - name: Inspect the package

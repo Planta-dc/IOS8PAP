@@ -4,6 +4,7 @@
 #import "TouchShieldView.h"
 #import "TraceImageView.h"
 #import "VolumeWatcher.h"
+#import "WebPImage.h"
 
 #import <QuartzCore/QuartzCore.h>
 #import <math.h>
@@ -517,6 +518,53 @@ didFinishPickingMediaWithInfo:(NSDictionary *)info {
     self.emptyLabel.hidden = YES;
     [self writeImageToDocuments:self.traceImageView.sourceImage];
     [self persistState];
+}
+
+#pragma mark - Files handed over by other apps
+
+- (void)openImageData:(NSData *)data {
+    if (data.length == 0) {
+        [self presentMessageWithTitle:@"Nothing to open"
+                              message:@"That file was empty."];
+        return;
+    }
+
+    // Decoding a large WebP is real work, so it happens on a background queue and
+    // the UI is only touched on the main thread, once there is a result.
+    dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+        BOOL isWebP = [WebPImage isWebPData:data];
+        UIImage *decoded = nil;
+        if (isWebP) {
+            decoded = [WebPImage imageWithWebPData:data];
+        }
+        if (decoded == nil) {
+            // Not WebP, or nothing to decode it with: let UIKit try, which covers
+            // everything the photo library would have offered.
+            decoded = [UIImage imageWithData:data];
+        }
+        BOOL decoderMissing = (decoded == nil && isWebP && ![WebPImage isAvailable]);
+
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (decoded == nil) {
+                if (decoderMissing) {
+                    [self presentMessageWithTitle:@"WebP not supported"
+                                          message:@"This build was compiled without "
+                                                   "the bundled WebP decoder."];
+                } else {
+                    [self presentMessageWithTitle:@"Could not open that file"
+                                          message:@"TraceLock reads JPEG, PNG, GIF, "
+                                                   "TIFF and BMP, plus WebP. A corrupt "
+                                                   "or truncated file cannot be read."];
+                }
+                return;
+            }
+
+            if (self.mode == TLModeLocked) {
+                [self exitLockMode];
+            }
+            [self adoptImage:decoded];
+        });
+    });
 }
 
 #pragma mark - Persistence
