@@ -1,0 +1,14 @@
+# Theos build output
+.theos/
+packages/
+obj/
+*.deb
+*.ipa
+
+# Artwork masters (large working files; the derived assets in Resources/ are
+# tracked instead). See tools/make-assets.sh.
+tools/art/
+
+# macOS cruft
+.DS_Store
+__MACOSX/

@@ -1,0 +1,257 @@
+name: Build TraceLock
+
+# Manual activation only, on purpose: nothing here runs on push, pull_request or
+# a schedule. Start a build from the Actions tab ("Run workflow") or with:
+#   gh workflow run "Build TraceLock" -f archs=arm64-only
+on:
+  workflow_dispatch:
+    inputs:
+      sdk:
+        description: >-
+          iOS SDK to build against. armv7 / armv7s need iOS 13 or earlier
+          (Apple removed the 32-bit slices in the iOS 14 SDK).
+        type: choice
+        required: true
+        default: iPhoneOS13.7
+        options:
+          - iPhoneOS13.7
+          - iPhoneOS12.4
+          - iPhoneOS10.3
+          - latest
+      archs:
+        description: Architecture set
+        type: choice
+        required: true
+        default: all-three
+        options:
+          - all-three        # armv7 armv7s arm64
+          - armv7-arm64      # armv7 arm64
+          - arm64-only
+      package_format:
+        description: Package format
+        type: choice
+        required: true
+        default: deb
+        options:
+          - deb
+          - ipa
+      final_package:
+        description: Build a release-style package (FINALPACKAGE=1)
+        type: boolean
+        default: false
+      use_cache:
+        description: Reuse the cached Theos toolchain and SDK (uncheck to refresh)
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-tracelock-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build ${{ inputs.package_format }} (${{ inputs.archs }}, ${{ inputs.sdk }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      # The toolchain is ~1 GB and the SDK several hundred MB, so a cold run is
+      # slow. The key includes the SDK choice, so switching SDKs does not restore
+      # a cache that lacks it.
+      - name: Restore Theos cache
+        id: theos-cache
+        if: ${{ inputs.use_cache }}
+        uses: actions/cache@v4
+        with:
+          path: ~/theos
+          key: theos-${{ runner.os }}-${{ runner.arch }}-${{ inputs.sdk }}-v1
+          restore-keys: |
+            theos-${{ runner.os }}-${{ runner.arch }}-${{ inputs.sdk }}-
+
+      - name: Fail fast on an impossible SDK/architecture combination
+        if: ${{ inputs.archs != 'arm64-only' && inputs.sdk == 'latest' }}
+        run: |
+          echo "::error::32-bit architectures cannot link against the 'latest' iOS SDK."
+          echo "Apple removed armv7/armv7s slices in the iOS 14 SDK. Pick iPhoneOS13.7"
+          echo "(or older), or choose the arm64-only architecture set."
+          exit 1
+
+      - name: Install Theos, toolchain, ldid and the iOS SDK
+        if: ${{ steps.theos-cache.outputs.cache-hit != 'true' }}
+        env:
+          SDK: ${{ inputs.sdk }}
+          # install-sdk talks to api.github.com; the default token keeps it well
+          # clear of the unauthenticated rate limit.
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          export THEOS="$HOME/theos"
+
+          # Theos itself needs these on Debian/Ubuntu (same list its own
+          # installer uses, plus the SSL/XML development headers).
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential fakeroot rsync curl perl zip git libtinfo6 \
+            xz-utils dpkg dpkg-dev uuid-runtime \
+            libssl-dev libxml2-dev libcurl4-openssl-dev
+
+          if [ ! -d "$THEOS/.git" ]; then
+            git clone --recursive --depth 1 https://github.com/theos/theos.git "$THEOS"
+          fi
+
+          # Prebuilt Linux iOS toolchain: the same archive Theos' own Linux
+          # installer downloads (bin/install-theos), pinned only to "latest".
+          if [ ! -x "$THEOS/toolchain/linux/iphone/bin/clang" ]; then
+            echo "==> downloading the iOS toolchain for $(uname -m)"
+            mkdir -p "$THEOS/toolchain"
+            curl -sSL --retry 3 --retry-delay 5 \
+              "https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain-$(uname -m).tar.xz" \
+              | tar -xJ -C "$THEOS/toolchain"
+          fi
+
+          # Theos invokes `ldid` from PATH to pseudo-sign the arm64 binary. Ubuntu
+          # has no ldid package, and the Linux branch of install-theos does not
+          # provide one, so fetch the Procursus build explicitly.
+          if ! command -v ldid >/dev/null 2>&1 && [ ! -x "$THEOS/bin/ldid" ]; then
+            echo "==> downloading ldid for $(uname -m)"
+            curl -sSL --retry 3 --retry-delay 5 -o "$THEOS/bin/ldid" \
+              "https://github.com/ProcursusTeam/ldid/releases/latest/download/ldid_linux_$(uname -m)"
+            chmod +x "$THEOS/bin/ldid"
+          fi
+
+          # $SDK is either an explicit SDK name (iPhoneOS13.7) or "latest".
+          # install-sdk pulls the matching tarball from theos/sdks releases and
+          # exits non-zero if the SDK is already present, hence the guard.
+          if [ ! -d "$THEOS/sdks/$SDK.sdk" ]; then
+            echo "==> installing $SDK SDK"
+            "$THEOS/bin/install-sdk" "$SDK"
+          fi
+
+          echo "==> SDKs available:"
+          ls -1 "$THEOS/sdks"
+
+      - name: Sanity-check project metadata
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import plistlib, pathlib, sys
+          info = plistlib.load(open('Resources/Info.plist', 'rb'))
+          missing = []
+          for base in info['CFBundleIcons']['CFBundlePrimaryIcon']['CFBundleIconFiles']:
+              if not list(pathlib.Path('Resources').glob(base + '*.png')):
+                  missing.append('icon ' + base)
+          for name in ('Default.png', 'Default@2x.png', 'Default-568h@2x.png'):
+              if not pathlib.Path('Resources', name).exists():
+                  missing.append('launch image ' + name)
+          print('bundle id :', info['CFBundleIdentifier'])
+          print('version   :', info['CFBundleShortVersionString'], '(', info['CFBundleVersion'], ')')
+          print('min iOS   :', info['MinimumOSVersion'])
+          if missing:
+              print('MISSING:', ', '.join(missing))
+              sys.exit(1)
+          print('icons/launch images: all present')
+          PY
+
+      - name: Build the package
+        env:
+          ARCH_PROFILE: ${{ inputs.archs }}
+          SDK: ${{ inputs.sdk }}
+          FORMAT: ${{ inputs.package_format }}
+          FINAL: ${{ inputs.final_package }}
+        run: |
+          set -euo pipefail
+
+          export THEOS="$HOME/theos"
+          export PATH="$THEOS/bin:$THEOS/toolchain/linux/iphone/bin:$PATH"
+
+          case "$ARCH_PROFILE" in
+            all-three)    ARCHS_VALUE="armv7 armv7s arm64" ;;
+            armv7-arm64)  ARCHS_VALUE="armv7 arm64" ;;
+            arm64-only)   ARCHS_VALUE="arm64" ;;
+            *)            echo "unknown architecture set: $ARCH_PROFILE"; exit 1 ;;
+          esac
+
+          # iPhoneOS13.7 -> 13.7, so the Makefile can pin TARGET instead of using
+          # whatever SDK happens to be newest in $THEOS/sdks.
+          SDK_VERSION="${SDK#iPhoneOS}"
+
+          EXTRA=()
+          if [ "$FINAL" = "true" ]; then
+            EXTRA+=(FINALPACKAGE=1)
+          fi
+
+          echo "==> make package SDK_VERSION=$SDK_VERSION ARCHS=\"$ARCHS_VALUE\" PACKAGE_FORMAT=$FORMAT ${EXTRA[*]:-}"
+          make clean package \
+            SDK_VERSION="$SDK_VERSION" \
+            ARCHS="$ARCHS_VALUE" \
+            PACKAGE_FORMAT="$FORMAT" \
+            "${EXTRA[@]}"
+
+      - name: Inspect the package
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          packages=(packages/*.deb packages/*.ipa)
+          if [ ${#packages[@]} -eq 0 ]; then
+            echo "::error::make package produced nothing in packages/"
+            exit 1
+          fi
+
+          for file in "${packages[@]}"; do
+            echo "==> $file"
+            ls -lh "$file"
+            sha256sum "$file" | tee "$file.sha256"
+          done
+
+          for deb in packages/*.deb; do
+            echo "==> dpkg-deb --info"
+            dpkg-deb --info "$deb"
+            echo "==> dpkg-deb --contents (first 30 entries)"
+            dpkg-deb --contents "$deb" | head -n 30
+          done
+
+      - name: Summarise
+        if: always()
+        run: |
+          {
+            echo "## TraceLock build"
+            echo
+            echo "| Input | Value |"
+            echo "| --- | --- |"
+            echo "| SDK | \`${{ inputs.sdk }}\` |"
+            echo "| Architectures | \`${{ inputs.archs }}\` |"
+            echo "| Format | \`${{ inputs.package_format }}\` |"
+            echo "| FINALPACKAGE | \`${{ inputs.final_package }}\` |"
+            echo
+            shopt -s nullglob
+            files=(packages/*.deb packages/*.ipa)
+            if [ ${#files[@]} -eq 0 ]; then
+              echo "No package was produced."
+            else
+              echo "### Artifacts"
+              echo
+              for f in "${files[@]}"; do
+                echo "- \`$(basename "$f")\` — $(du -h "$f" | cut -f1)"
+              done
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload package
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TraceLock-${{ inputs.package_format }}-${{ inputs.archs }}-${{ inputs.sdk }}
+          path: |
+            packages/*.deb
+            packages/*.deb.sha256
+            packages/*.ipa
+            packages/*.ipa.sha256
+          if-no-files-found: error
+          retention-days: 14

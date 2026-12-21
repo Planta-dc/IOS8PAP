@@ -1,0 +1,9 @@
+Package: com.example.tracelock
+Name: TraceLock
+Version: 1.0.0
+Architecture: iphoneos-arm
+Description: Screen-to-paper tracing lightbox: position a photo, lock the screen at full brightness, trace it through paper.
+Depends: firmware (>= 8.0)
+Section: Utilities
+Maintainer: Project Maintainer
+Author: TraceLock
