@@ -81,6 +81,12 @@ jobs:
             echo "::error::Project and workflow disagree about the deployment target"
             exit 1
           fi
+          if ! grep -q -- '-Wunguarded-availability' Makefile; then
+            echo "::error::The Makefile lost -Wunguarded-availability, so nothing stops a"
+            echo "post-iOS-8 API from being compiled in. Restore it before shipping."
+            exit 1
+          fi
+          echo "availability guard : -Wunguarded-availability (in the Makefile)"
 
       # The toolchain is ~1 GB and the SDK several hundred MB, so a cold run is
       # slow. The key includes the SDK choice, so switching SDKs does not restore
@@ -163,6 +169,78 @@ jobs:
 
           echo "==> SDKs available:"
           ls -1 "$THEOS/sdks"
+
+      # The availability guard is only worth anything if it actually fires with this
+      # SDK and this clang. Compile two probes: one that uses an iOS 8 API (must
+      # build) and one that uses an iOS 9 API (must be rejected). If the second one
+      # compiles, the guard is decorative and the job fails.
+      - name: The availability guard really fires (self-test)
+        env:
+          SDK: ${{ inputs.sdk }}
+        run: |
+          set -euo pipefail
+          export THEOS="$HOME/theos"
+          CC="$THEOS/toolchain/linux/iphone/bin/clang"
+          SYSROOT="$THEOS/sdks/$SDK.sdk"
+          if [ ! -x "$CC" ]; then
+            echo "::error::clang is missing at $CC"
+            exit 1
+          fi
+          if [ ! -d "$SYSROOT" ]; then
+            echo "::error::the $SDK SDK is missing at $SYSROOT"
+            exit 1
+          fi
+
+          cat > probe-ios8.m <<'PROBE_EOF'
+          #import <UIKit/UIKit.h>
+          void probe(void) {
+              UIAlertController *alert = [UIAlertController
+                  alertControllerWithTitle:nil message:nil
+                           preferredStyle:UIAlertControllerStyleAlert];
+              (void)alert;
+          }
+          PROBE_EOF
+
+          cat > probe-ios9.m <<'PROBE_EOF'
+          #import <UIKit/UIKit.h>
+          void probe(void) {
+              UIStackView *stack = [[UIStackView alloc] init];   /* iOS 9.0 */
+              (void)stack;
+          }
+          PROBE_EOF
+
+          FLAGS=(-target armv7-apple-ios8.0 -isysroot "$SYSROOT"
+                 -F "$SYSROOT/System/Library/Frameworks"
+                 -fsyntax-only -Wunguarded-availability -Werror)
+
+          echo "==> probe 1: an iOS 8.0 API must compile against $SDK"
+          if ! "$CC" "${FLAGS[@]}" probe-ios8.m 2>probe-ios8.log; then
+            echo "::error::an iOS 8.0 API did not compile against the $SDK SDK"
+            sed -n '1,12p' probe-ios8.log | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            exit 1
+          fi
+          if [ -s probe-ios8.log ]; then
+            echo "==> warnings while compiling the iOS 8.0 probe:"
+            sed -n '1,12p' probe-ios8.log
+          fi
+          echo "OK: iOS 8.0 API accepted"
+
+          echo "==> probe 2: an iOS 9.0 API must be rejected (this is the guard working)"
+          if "$CC" "${FLAGS[@]}" probe-ios9.m 2>probe-ios9.log; then
+            echo "::error::-Wunguarded-availability did not reject a post-iOS-8 API, so the"
+            echo "guard cannot protect an iOS 8 build. Fix the flag or the clang version."
+            exit 1
+          fi
+          sed -n '1,6p' probe-ios9.log
+          if ! grep -qi 'only available on iOS 9' probe-ios9.log; then
+            echo "::error::the probe failed for some reason other than availability:"
+            cat probe-ios9.log
+            exit 1
+          fi
+          echo "OK: iOS 9.0 API rejected with an availability error"
+          rm -f probe-ios8.m probe-ios9.m probe-ios8.log probe-ios9.log
 
       - name: Validate bundle metadata
         run: |

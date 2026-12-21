@@ -34,6 +34,14 @@ TraceLock_FRAMEWORKS = UIKit Foundation CoreGraphics CoreImage AVFoundation \
                        MediaPlayer QuartzCore
 TraceLock_CFLAGS = -fobjc-arc
 
+# Mechanical iOS 8 guard. The app is compiled against a newer SDK than it runs on,
+# so "it compiled" says nothing about iOS 8: a call to an API introduced in iOS 9
+# or later would build fine and then crash on an iOS 8 device. With the deployment
+# target at 8.0, -Wunguarded-availability makes the compiler flag exactly those
+# calls unless they are wrapped in an availability check, and Theos already treats
+# warnings as errors, so a hit fails the build instead of shipping the crash.
+ADDITIONAL_OBJCFLAGS += -Wunguarded-availability
+
 TraceLock_INSTALL_PATH = /Applications
 
 # Resources/ is the default resource directory. Theos copies its contents into
