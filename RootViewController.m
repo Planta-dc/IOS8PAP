@@ -636,7 +636,7 @@ didFinishPickingMediaWithInfo:(NSDictionary *)info {
     self.lockTime = CACurrentMediaTime();
 
     // Freeze the interface orientation at whatever it is right now.
-    self.lockedOrientation = self.interfaceOrientation;
+    self.lockedOrientation = [self currentInterfaceOrientation];
     [UIViewController attemptRotationToDeviceOrientation];
 
     // Nothing on the image may react to touch from here on.
@@ -836,12 +836,24 @@ didFinishPickingMediaWithInfo:(NSDictionary *)info {
     return UIStatusBarStyleLightContent;
 }
 
+// -interfaceOrientation is deprecated from iOS 8 and -statusBarOrientation from
+// iOS 13, and the iOS 13 replacement (UIWindowScene) does not exist in the 9.3 SDK
+// this project may be compiled against. The status bar orientation is still the
+// accurate value on every iOS 8-12 device, so read that and silence the warning
+// locally rather than depending on an API that is missing from the older SDKs.
+- (UIInterfaceOrientation)currentInterfaceOrientation {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+    return [[UIApplication sharedApplication] statusBarOrientation];
+#pragma clang diagnostic pop
+}
+
 - (BOOL)shouldAutorotate {
     // Rotation is allowed while adjusting, frozen once locked.
     return self.mode == TLModeAdjust;
 }
 
-- (NSUInteger)supportedInterfaceOrientations {
+- (UIInterfaceOrientationMask)supportedInterfaceOrientations {
     if (self.mode == TLModeLocked) {
         return [self maskForOrientation:self.lockedOrientation];
     }
@@ -851,7 +863,7 @@ didFinishPickingMediaWithInfo:(NSDictionary *)info {
     return UIInterfaceOrientationMaskAllButUpsideDown;
 }
 
-- (NSUInteger)maskForOrientation:(UIInterfaceOrientation)orientation {
+- (UIInterfaceOrientationMask)maskForOrientation:(UIInterfaceOrientation)orientation {
     switch (orientation) {
         case UIInterfaceOrientationPortraitUpsideDown:
             return UIInterfaceOrientationMaskPortraitUpsideDown;

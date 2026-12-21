@@ -11,15 +11,14 @@ on:
     inputs:
       sdk:
         description: >-
-          SDK to compile against. This does not change the deployment target,
-          which is always iOS 8.0. Older SDKs are closer to the iOS 8 era; 32-bit
-          slices (armv7/armv7s) require iOS 13.7 or older.
+          SDK to compile against (headers, libraries, linker). This does NOT change
+          what the app runs on: the deployment target is always iOS 8.0. iPhoneOS9.3
+          and 10.3 cannot link 32-bit slices with the Linux toolchain, so the list
+          starts at 11.4.
         type: choice
         required: true
-        default: iPhoneOS9.3
+        default: iPhoneOS12.4
         options:
-          - iPhoneOS9.3
-          - iPhoneOS10.3
           - iPhoneOS11.4
           - iPhoneOS12.4
           - iPhoneOS13.7
@@ -58,7 +57,7 @@ concurrency:
 
 jobs:
   build:
-    name: iOS 8.0 · ${{ inputs.package_format }} · ${{ inputs.archs }} · ${{ inputs.sdk }}
+    name: runs on iOS 8.0+ · ${{ inputs.package_format }} · ${{ inputs.archs }} · built with ${{ inputs.sdk }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
 
@@ -199,6 +198,14 @@ jobs:
           export THEOS="$HOME/theos"
           export PATH="$THEOS/bin:$THEOS/toolchain/linux/iphone/bin:$PATH"
 
+          echo "==> environment"
+          echo "THEOS      : $THEOS"
+          echo "clang      : $(command -v clang || echo MISSING)"
+          echo "ldid       : $(command -v ldid || echo MISSING)"
+          echo "make       : $(make --version | head -n1)"
+          echo "SDKs       : $(ls -1 "$THEOS/sdks" | tr '\n' ' ')"
+          echo "toolchain  : $(ls -d "$THEOS/toolchain/linux/iphone" 2>/dev/null || echo MISSING)"
+
           case "$ARCH_PROFILE" in
             all-three)    ARCHS_VALUE="armv7 armv7s arm64" ;;
             armv7-arm64)  ARCHS_VALUE="armv7 arm64" ;;
@@ -223,45 +230,40 @@ jobs:
             PACKAGE_FORMAT="$FORMAT" \
             "${EXTRA[@]}" 2>&1 | tee build.log
 
-      # The whole point of this workflow: prove the artifact is an iOS 8 build
-      # rather than trusting the Makefile to have done it.
-      - name: Verify the build targets iOS 8.0
-        env:
-          SDK: ${{ inputs.sdk }}
+      # The job log itself is served from blob storage, so a failure there is not
+      # readable everywhere. Annotations are, so push the tail of build.log into
+      # them: the compiler's actual complaint then shows up on the run page and
+      # in `gh api repos/.../check-runs/<id>/annotations`.
+      - name: Report the build failure in the job annotations
+        if: failure()
         run: |
-          set -euo pipefail
-          export THEOS="$HOME/theos"
-
-          echo "==> deployment-target flags seen in the compiler log:"
-          grep -o -- '-miphoneos-version-min=[0-9.]*' build.log | sort | uniq -c || true
-
-          if ! grep -q -- '-miphoneos-version-min=8.0' build.log; then
-            echo "::error::No -miphoneos-version-min=8.0 in the build log — this is not an iOS 8 build."
-            exit 1
+          set -uo pipefail
+          if [ ! -s build.log ]; then
+            echo "::error title=No build log::build.log was not created, or is empty"
+            exit 0
           fi
+          total=$(wc -l < build.log)
+          echo "build.log has $total line(s); reporting the last few in chunks of 30"
+          start=$(( total > 90 ? total - 89 : 1 ))
+          emitted=0
+          while [ "$start" -le "$total" ]; do
+            stop=$(( start + 29 ))
+            msg=$(sed -n "${start},${stop}p" build.log \
+                  | sed -e 's/%/%25/g' -e 's/\r$//' -e 's/$/%0A/' \
+                  | tr -d '\n')
+            echo "::error title=build.log lines ${start}-${stop}::${msg}"
+            start=$(( stop + 1 ))
+            emitted=$(( emitted + 1 ))
+            if [ "$emitted" -ge 3 ]; then break; fi
+          done
+          exit 0
 
-          wrong="$(grep -o -- '-miphoneos-version-min=[0-9.]*' build.log | grep -v '=8\.0$' | sort -u || true)"
-          if [ -n "$wrong" ]; then
-            echo "::error::Build used deployment targets other than 8.0: $wrong"
-            exit 1
-          fi
-          echo "OK: every compile/link unit used -miphoneos-version-min=8.0"
-
-          # Best effort: read the Mach-O load commands back out of the binary.
-          # Informational only, so a missing tool can never fail the build.
-          BIN="$(find .theos -type f -name TraceLock -perm -u+x 2>/dev/null | head -n1 || true)"
-          OBJDUMP="$THEOS/toolchain/linux/iphone/bin/llvm-objdump"
-          if [ -n "$BIN" ] && [ -x "$OBJDUMP" ]; then
-            echo "==> Mach-O version load commands in $BIN:"
-            "$OBJDUMP" --macho --private-headers "$BIN" 2>/dev/null \
-              | grep -iE 'LC_VERSION_MIN_IPHONEOS|LC_BUILD_VERSION|version [0-9]+\.[0-9]+' | head -n 20 || true
-          else
-            echo "(skipping Mach-O inspection: binary or llvm-objdump unavailable)"
-          fi
-
-      # "32-bit" is now checked, not assumed: read the Mach-O slices back out of
-      # the binary that was actually built.
-      - name: Verify the binary contains the requested slices
+      # Both facts are read back out of the binary that was actually built rather
+      # than trusted from the Makefile: the fat header lists the slices, and each
+      # slice's load commands carry the minimum iOS version it will run on.
+      # (Theos prints "==> Compiling ...", not the clang arguments, so grepping
+      # the log for -miphoneos-version-min proves nothing.)
+      - name: Verify the built binary — iOS 8.0 minimum, requested slices
         env:
           ARCH_PROFILE: ${{ inputs.archs }}
         run: |
@@ -281,11 +283,16 @@ jobs:
             exit 1
           fi
           echo "==> inspecting $BIN"
-          python3 - "$BIN" "$ARCH_PROFILE" <<'PY'
-          import struct, sys, pathlib
+          python3 - "$BIN" "$ARCH_PROFILE" "$DEPLOYMENT_TARGET" <<'PY'
+          import pathlib, struct, sys
 
           ARM = {6: 'armv6', 9: 'armv7', 11: 'armv7s', 12: 'armv7k'}
           ARM64 = {0: 'arm64', 1: 'arm64v8', 2: 'arm64e'}
+          LC_VERSION_MIN_IPHONEOS = 0x25
+          LC_BUILD_VERSION = 0x32
+          PLATFORM_IOS = 2
+          FAT_MAGIC, FAT_MAGIC_64 = 0xCAFEBABE, 0xCAFEBABF
+          MH_MAGIC, MH_MAGIC_64 = 0xFEEDFACE, 0xFEEDFACF
 
 
           def slice_name(cputype, cpusubtype):
@@ -297,50 +304,110 @@ jobs:
               return 'cputype(%d)' % cputype
 
 
-          def slices(path):
-              data = pathlib.Path(path).read_bytes()
+          def dotted(word):
+              return '%d.%d' % ((word >> 16) & 0xFFFF, (word >> 8) & 0xFF)
+
+
+          def layouts(data):
+              """[(slice name, file offset)] -- one entry per Mach-O image."""
               if len(data) < 8:
                   raise SystemExit('file too small to be a Mach-O binary')
               magic = struct.unpack('>I', data[:4])[0]
-              found = []
-              if magic in (0xCAFEBABE, 0xCAFEBABF):      # universal binary
+              if magic in (FAT_MAGIC, FAT_MAGIC_64):
                   count = struct.unpack('>I', data[4:8])[0]
-                  step = 32 if magic == 0xCAFEBABF else 20
+                  step = 32 if magic == FAT_MAGIC_64 else 20
+                  out = []
                   for i in range(count):
-                      off = 8 + i * step
-                      if off + 12 > len(data):
+                      rec = 8 + i * step
+                      if rec + 12 > len(data):
                           raise SystemExit('truncated fat header')
-                      cputype, cpusubtype = struct.unpack('>ii', data[off:off + 8])
-                      found.append(slice_name(cputype, cpusubtype))
-              else:
-                  le = struct.unpack('<I', data[:4])[0]
-                  if le not in (0xFEEDFACE, 0xFEEDFACF):
-                      raise SystemExit('not a Mach-O binary')
-                  cputype, cpusubtype = struct.unpack('<ii', data[4:12])
-                  found.append(slice_name(cputype, cpusubtype))
-              return found
+                      cputype, cpusubtype = struct.unpack('>ii', data[rec:rec + 8])
+                      if magic == FAT_MAGIC_64:
+                          offset = struct.unpack('>Q', data[rec + 8:rec + 16])[0]
+                      else:
+                          offset = struct.unpack('>I', data[rec + 8:rec + 12])[0]
+                      out.append((slice_name(cputype, cpusubtype), offset))
+                  return out
+              le = struct.unpack('<I', data[:4])[0]
+              if le not in (MH_MAGIC, MH_MAGIC_64):
+                  raise SystemExit('not a Mach-O binary (magic 0x%08X)' % le)
+              cputype, cpusubtype = struct.unpack('<ii', data[4:12])
+              return [(slice_name(cputype, cpusubtype), 0)]
 
 
-          expected = {
+          def version_of(data, start):
+              """(minimum iOS, SDK, load command) for one image, or None."""
+              magic = struct.unpack('<I', data[start:start + 4])[0]
+              ncmds, sizeofcmds = struct.unpack('<II', data[start + 16:start + 24])
+              offset = start + (32 if magic == MH_MAGIC_64 else 28)
+              limit = offset + sizeofcmds
+              for _ in range(ncmds):
+                  if offset + 8 > len(data) or offset + 8 > limit:
+                      break
+                  cmd, cmdsize = struct.unpack('<II', data[offset:offset + 8])
+                  if cmdsize < 8:
+                      break
+                  body = data[offset:offset + cmdsize]
+                  if cmd == LC_VERSION_MIN_IPHONEOS and len(body) >= 16:
+                      version, sdk = struct.unpack('<II', body[8:16])
+                      return dotted(version), dotted(sdk), 'LC_VERSION_MIN_IPHONEOS'
+                  if cmd == LC_BUILD_VERSION and len(body) >= 24:
+                      platform, minos, sdk = struct.unpack('<III', body[8:20])
+                      if platform == PLATFORM_IOS:
+                          return dotted(minos), dotted(sdk), 'LC_BUILD_VERSION'
+                  offset += cmdsize
+              return None
+
+
+          want = {
               'all-three': ['armv7', 'armv7s', 'arm64'],
               'armv7-arm64': ['armv7', 'arm64'],
               'arm64-only': ['arm64'],
           }[sys.argv[2]]
+          target = sys.argv[3]
 
-          found = slices(sys.argv[1])
+          data = pathlib.Path(sys.argv[1]).read_bytes()
+          images = layouts(data)
+          found = [name for name, _ in images]
+
+          print('slices expected:', ' '.join(want))
           print('slices found   :', ' '.join(found) or '(none)')
-          print('slices expected:', ' '.join(expected))
+          print()
+          print('%-8s %-8s %-8s %s' % ('slice', 'min iOS', 'SDK', 'load command'))
+          errors = []
+          for name, offset in images:
+              version = version_of(data, offset)
+              if version is None:
+                  print('%-8s %-8s %-8s %s' % (name, '?', '?', '(no version load command)'))
+                  errors.append('slice %s has no LC_VERSION_MIN_IPHONEOS/LC_BUILD_VERSION, '
+                                'so its minimum iOS version cannot be proven' % name)
+                  continue
+              minos, sdk, how = version
+              print('%-8s %-8s %-8s %s' % (name, minos, sdk, how))
+              print('::notice title=slice %s::minimum iOS %s, built with the %s SDK (%s)'
+                    % (name, minos, sdk, how))
+              if minos != target:
+                  errors.append('slice %s declares minimum iOS %s, expected %s'
+                                % (name, minos, target))
 
-          missing = [a for a in expected if a not in found]
+          missing = [a for a in want if a not in found]
           if missing:
-              print('::error::missing architecture slice(s): ' + ', '.join(missing))
-              print('::error::32-bit slices need an SDK of 13.7 or older and '
-                    'ARCHS that includes armv7/armv7s')
+              errors.append('missing architecture slice(s): %s -- 32-bit slices need an SDK '
+                            'of 13.7 or older and ARCHS that includes armv7/armv7s'
+                            % ', '.join(missing))
+
+          if errors:
+              for message in errors:
+                  print('::error::' + message)
               raise SystemExit(1)
 
+          print()
+          print('OK: every slice declares minimum iOS %s' % target)
+          print('::notice title=This is an iOS %s build::slices %s, each declaring '
+                'minimum iOS %s -- that is the number the device checks before launching the app'
+                % (target, ' '.join(found), target))
           if 'armv7' in found or 'armv7s' in found:
-              print('OK: 32-bit slices are present -- this package runs on armv7/armv7s devices')
-          print('OK: the package is a fat binary with the requested slices')
+              print('OK: 32-bit slices present -- this package runs on armv7/armv7s devices')
           PY
 
       - name: Inspect the package
@@ -368,13 +435,13 @@ jobs:
         if: always()
         run: |
           {
-            echo "## TraceLock — iOS $DEPLOYMENT_TARGET build"
+            echo "## TraceLock — runs on iOS $DEPLOYMENT_TARGET, built with ${{ inputs.sdk }}"
             echo
-            echo "| Input | Value |"
+            echo "| What | Value |"
             echo "| --- | --- |"
-            echo "| Deployment target | **iOS $DEPLOYMENT_TARGET** (verified from the compiler log) |"
-            echo "| Slices | verified from the built Mach-O |"
-            echo "| Compile SDK | \`${{ inputs.sdk }}\` |"
+            echo "| **Runs on** (minimum iOS, read from the binary) | **iOS $DEPLOYMENT_TARGET** |"
+            echo "| **Built with** (compile SDK, headers + linker) | \`${{ inputs.sdk }}\` |"
+            echo "| Slices | read from the built binary fat header |"
             echo "| Architectures | \`${{ inputs.archs }}\` |"
             echo "| Format | \`${{ inputs.package_format }}\` |"
             echo "| FINALPACKAGE | \`${{ inputs.final_package }}\` |"

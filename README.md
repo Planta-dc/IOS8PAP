@@ -203,35 +203,66 @@ GitHub Actions, and it **only runs when a human starts it**: there is no `push`,
 
 ```sh
 gh workflow run "Build TraceLock (iOS 8.0)" \
-  -f sdk=iPhoneOS9.3 -f archs=all-three -f package_format=deb
+  -f sdk=iPhoneOS12.4 -f archs=all-three -f package_format=deb
 ```
 
 | Input | Options | Notes |
 |---|---|---|
-| `sdk` | `iPhoneOS9.3` (default), `10.3`, `11.4`, `12.4`, `13.7` | **compile SDK only** — the deployment target stays 8.0 |
+| `sdk` | `iPhoneOS11.4`, `iPhoneOS12.4` (default), `iPhoneOS13.7` | **compile SDK only** — what the app runs on stays 8.0 |
 | `archs` | `all-three` (default), `armv7-arm64`, `arm64-only` | maps to `ARCHS` |
 | `package_format` | `deb` (default), `ipa` | passed to `make package` |
 | `final_package` | boolean, default `false` | adds `FINALPACKAGE=1` |
 | `use_cache` | boolean, default `true` | reuse the cached `~/theos`; uncheck to refresh toolchain/SDK |
 
+### Two different version numbers — do not mix them up
+
+A run is named like this:
+
+```
+runs on iOS 8.0+ · deb · all-three · built with iPhoneOS12.4
+     ^^^^^^^^^^^                          ^^^^^^^^^^^^^
+     what the app needs                   the tools used to make it
+```
+
+| | Meaning | Where it comes from |
+|---|---|---|
+| **runs on iOS 8.0** | the oldest iOS this app will launch on | the deployment target (`8.0`), baked into the binary |
+| **built with iPhoneOS12.4** | the SDK: headers, stub libraries and linker used to compile | the `sdk` input |
+
+The SDK is a *tool*, not a requirement. A newer SDK can build for 8.0 — Apple's
+own Xcode does this every day — the same way a newer compiler can still produce a
+binary for an older OS. The number that decides which devices can run the app is
+the deployment target, and that is fixed at `8.0`.
+
 ### It is an iOS 8 build, and the job proves it
 
 The deployment target is `8.0` in two places — `Makefile` (4th `TARGET`
 component) and `Resources/Info.plist` (`MinimumOSVersion`) — and the workflow
-refuses to continue if those two disagree. After compiling, it greps the captured
-`build.log` and **fails the job unless every compile/link unit was given
-`-miphoneos-version-min=8.0`**, and unless no other deployment target appears. The
-log is uploaded with the package so the claim is auditable, and the Mach-O
-`LC_VERSION_MIN_IPHONEOS` load command is printed as a best-effort cross-check.
+refuses to continue if those two disagree.
 
-> **Why the default SDK is 9.3, not 8.x:** Theos' SDK repository does not publish
-> an iOS 8.x SDK — the oldest is `iPhoneOS9.3`. That is fine: the SDK is the
-> header/ABI set you compile against, while the deployment target is the OS the
-> binary declares it needs. Compiling against 9.3 with
-> `-miphoneos-version-min=8.0` produces an app that runs on iOS 8.0. The SDK only
-> has to be **≥** the deployment target. The ceiling is the other way round:
-> 32-bit slices (`armv7`, `armv7s`) exist up to the iOS 13.7 SDK and are gone from
-> 14.5 onwards, which is why the workflow refuses a 32-bit build on a 14+ SDK.
+After building, it does not take anyone's word for the result: it opens the
+binary it just built, walks every slice's Mach-O load commands, and **fails the
+job unless each slice declares a minimum iOS of 8.0**. That is the same field the
+phone reads when it decides whether it can launch the app.
+
+```
+slice    min iOS  SDK      load command
+armv7    8.0      12.4     LC_VERSION_MIN_IPHONEOS
+armv7s   8.0      12.4     LC_VERSION_MIN_IPHONEOS
+arm64    8.0      12.4     LC_BUILD_VERSION
+OK: every slice declares minimum iOS 8.0
+```
+
+> **A grep of the build log would not have proved this.** Theos prints
+> `==> Compiling RootViewController.m (armv7)…` and does not echo the clang
+> arguments, so the `-miphoneos-version-min=8.0` flag never appears in the output.
+> Reading the finished binary is the only honest check.
+
+> **Why there is no iOS 8.x SDK:** Theos' SDK repository does not publish one —
+> the oldest is `iPhoneOS9.3`. That does not matter, because the SDK only has to
+> be **≥** the deployment target. The ceiling runs the other way: 32-bit slices
+> (`armv7`, `armv7s`) exist up to the iOS 13.7 SDK and are gone from 14.5 onwards,
+> so the workflow refuses a 32-bit build on a 14+ SDK.
 
 What a run does:
 
@@ -245,10 +276,13 @@ What a run does:
    references exist;
 6. `make clean package SDK_VERSION=… DEPLOYMENT_TARGET=8.0 ARCHS="…" PACKAGE_FORMAT=…`
    with the output captured to `build.log`;
-7. asserts the log contains only `-miphoneos-version-min=8.0`;
+7. reads the built binary's load commands and asserts every slice declares
+   minimum iOS 8.0, and its fat header and asserts every requested slice exists;
 8. prints `dpkg-deb --info/--contents`, writes SHA-256 sums, uploads
    `TraceLock-iOS8-<format>-<archs>-<sdk>` (package + log, 14 days) and writes a
    step summary.
+   If the build fails, the last lines of `build.log` are pushed into the job's
+   annotations, because the raw job log is not reachable from every environment.
 
 Things worth knowing:
 
@@ -268,24 +302,29 @@ This is the default, not an option: `ARCHS = armv7 armv7s arm64` in the Makefile
 and the workflow's default `archs` input is `all-three`.
 
 ```sh
-make clean package SDK_VERSION=9.3 ARCHS="armv7 armv7s arm64" DEPLOYMENT_TARGET=8.0
+make clean package SDK_VERSION=12.4 ARCHS="armv7 armv7s arm64" DEPLOYMENT_TARGET=8.0
 ```
 
-**Which SDKs still ship 32-bit slices** (this is the SDK ceiling, not the
-deployment target):
+**Which SDKs actually produce a 32-bit build**, measured on the Linux toolchain,
+not taken from a table:
 
-| SDK | armv7 / armv7s | Notes |
+| SDK | 32-bit slices | Result on the Linux toolchain |
 |---|---|---|
-| `iPhoneOS9.3` | yes | oldest SDK Theos publishes — **default** |
-| `iPhoneOS10.3` | yes | |
-| `iPhoneOS11.4` | yes | |
-| `iPhoneOS12.4` | yes | |
-| `iPhoneOS13.7` | yes | last SDK with 32-bit slices |
+| `iPhoneOS9.3` | in the SDK | **fails to link**: `ld: file not found: /usr/lib/system/liblaunch.dylib for architecture armv7` (the 9.3 SDK's stub set is incomplete for this linker) |
+| `iPhoneOS10.3` | in the SDK | **fails to link**: undefined Objective-C symbols for `armv7s` |
+| `iPhoneOS11.4` | yes | offered; not yet run in this repo |
+| `iPhoneOS12.4` | yes | **verified** — `armv7`, `armv7s`, `arm64`, all declaring minimum iOS 8.0 |
+| `iPhoneOS13.7` | yes | offered; not yet run in this repo |
 | `iPhoneOS14.5` and newer | **no** | arm64 only; the workflow refuses these for 32-bit builds |
 
-There is **no iOS 8.x SDK** in Theos' SDK repository — 9.3 is the oldest. That is
-fine for an iOS 8 app: compile against 9.3, declare a deployment target of 8.0.
-An SDK only has to be **≥** the deployment target.
+That is why the default is `iPhoneOS12.4`: it is the oldest SDK offered here that
+is known to link all three slices, so it stays closest to the iOS 8 era. 9.3 and
+10.3 are no longer in the input list — offering a choice that cannot build would
+just waste a run.
+
+There is **no iOS 8.x SDK** in Theos' SDK repository; 9.3 is the oldest. It would
+not help anyway: an SDK only has to be **≥** the deployment target, and the
+finished binary still declares 8.0.
 
 The workflow proves the 32-bit claim rather than trusting `ARCHS`: it reads the
 Mach-O slices out of the binary it just built and **fails if a requested slice is
@@ -294,7 +333,8 @@ missing**, e.g.
 ```
 slices found   : arm64
 slices expected: armv7 armv7s arm64
-::error::missing architecture slice(s): armv7, armv7s
+::error::missing architecture slice(s): armv7, armv7s -- 32-bit slices need an SDK
+of 13.7 or older and ARCHS that includes armv7/armv7s
 ```
 
 ## Test checklist
