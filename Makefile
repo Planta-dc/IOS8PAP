@@ -1,26 +1,36 @@
-# iOS 8 photo viewer, built with Theos. See README.md for toolchain setup.
+# TraceLock — Theos application. See README.md for the full toolchain setup.
 
+# `latest` means "whatever iOS SDK is in the Theos sdks/ directory". If you have
+# several, pin one explicitly, e.g. iphone:clang:13.7:8.0
 TARGET := iphone:clang:latest:8.0
 
-# armv7 needs an iOS SDK that still ships 32-bit slices (Xcode <= 11 / iOS 13 SDK).
-# On a toolchain that only has a newer SDK, build with: make ARCHS=arm64 package
-ARCHS = armv7 arm64
+# armv7s (iPhone 5) and armv7 are 32-bit slices. Apple stopped shipping 32-bit
+# slices in the iOS 14 SDK, so this line needs an iOS <= 13 SDK. On a newer
+# toolchain, build 64-bit only:  make ARCHS=arm64 package
+ARCHS = armv7 armv7s arm64
 
-PACKAGE_FORMAT = ipa
-INSTALL_TARGET_PROCESSES = iOS8Starter
+INSTALL_TARGET_PROCESSES = TraceLock
 
 include $(THEOS)/makefiles/common.mk
 
-APPLICATION_NAME = iOS8Starter
-iOS8Starter_FILES = main.m AppDelegate.m RootViewController.m ZoomingScrollView.m
-iOS8Starter_FRAMEWORKS = UIKit QuartzCore
-iOS8Starter_CFLAGS = -fobjc-arc
+APPLICATION_NAME = TraceLock
+TraceLock_FILES = main.m \
+                  AppDelegate.m \
+                  RootViewController.m \
+                  TraceImageView.m \
+                  TouchShieldView.m \
+                  VolumeWatcher.m \
+                  HelpViewController.m
 
-iOS8Starter_INSTALL_PATH = /Applications
+TraceLock_FRAMEWORKS = UIKit Foundation CoreGraphics CoreImage AVFoundation \
+                       MediaPlayer QuartzCore
+TraceLock_CFLAGS = -fobjc-arc
 
-# Resources/ is the default resource directory. Theos copies its contents
-# straight into iOS8Starter.app, which is why the icons and Default*.png launch
-# images sit at the bundle root and the photos end up in iOS8Starter.app/Images/.
-iOS8Starter_RESOURCE_DIRS = Resources
+TraceLock_INSTALL_PATH = /Applications
+
+# Resources/ is the default resource directory. Theos copies its contents into
+# TraceLock.app, so the icons and Default*.png launch images land at the bundle
+# root and the built-in demo photo ends up in TraceLock.app/Images/.
+TraceLock_RESOURCE_DIRS = Resources
 
 include $(THEOS_MAKE_PATH)/application.mk
