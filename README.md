@@ -29,7 +29,7 @@ contains no photography or generated imagery.*
 | Toolbar | Open, Rotate 90°, Flip H, Flip V, Reset, Help, Lock, plus Brightness / Contrast / Opacity sliders |
 | Brightness & contrast | `CIColorControls` through a shared `CIContext`, re-rendered at most every 30 ms while a slider moves |
 | Lock | Disables every gesture recognizer, installs a full-screen `TouchShieldView`, saves the screen brightness and sets it to 1.0, disables the idle timer, hides toolbar + status bar, freezes the interface orientation |
-| Unlock | Shake, or a hardware volume press. Both ignored for the first 1.5 s after locking. Saved brightness and volume are restored |
+| Unlock | Shake, or a hardware volume press. Both ignored for the first 1.5 s after locking (and again for 1.5 s after waking from sleep). Three-finger hold for 2 s is the fallback when neither input is available. Saved brightness and volume are restored |
 | Persistence | Transform (`NSStringFromCGAffineTransform`), image path in `NSUserDefaults`; the photo itself is written to `Documents/tracelock-photo.jpg` |
 | Safe brightness | Restored on unlock, on `applicationWillResignActive`, `applicationDidEnterBackground`, `applicationWillTerminate` (and re-applied on `applicationDidBecomeActive` if still locked) |
 
@@ -123,6 +123,24 @@ To see what a given device actually supports:
 ```objc
 CFShow(CGImageSourceCopyTypeIdentifiers());   /* ImageIO's own list, per OS version */
 ```
+
+## Sleep, calls and interruptions
+
+Both unlock inputs are hardware-facing and both are armed once, at lock time: the view
+controller becomes first responder so shake events arrive, and a `VolumeWatcher` activates
+an `AVAudioSession` so volume presses are observable. Sleeping the device undoes both — the
+responder chain goes away, and iOS deactivates the audio session — which is why a screen
+that was locked before sleep could not be unlocked afterwards.
+
+On `applicationDidBecomeActive` the controller now reconciles instead of assuming:
+
+| Situation | What happens |
+|---|---|
+| Still locked | Brightness re-applied, `becomeFirstResponder` re-asserted, a **fresh** `VolumeWatcher` started (the old one may observe an `MPVolumeView` the system replaced), shield re-attached on top and re-sized, toolbar pinned to alpha 0 and non-interactive, unlock guard restarted |
+| Not locked | Shield removed, image gestures and toolbar interaction re-enabled, toolbar pinned to alpha 1, brightness restored, watcher stopped |
+| Audio interrupted (call, alarm, sleep) | `AVAudioSessionInterruptionNotification` handling re-activates the session, re-attaches the volume view, re-observes from scratch and re-parks the volume |
+| Fade interrupted mid-animation | `enterLockMode`/`exitLockMode` pin the end state in the animation's completion block, so the toolbar cannot be left visible-but-dead |
+| Everything fails | Three fingers held for two seconds unlocks. Invisible, needs no hardware, and deliberately awkward |
 
 ## Architecture notes
 
