@@ -61,6 +61,36 @@ contains no photography or generated imagery.*
 └── README.md
 ```
 
+## Supported image formats
+
+The app never opens a file by format: a photo arrives as a `UIImage` (from
+`UIImagePickerController`) and is then re-encoded to JPEG when it is saved to
+`Documents/`. What you can open is therefore whatever the **device's** iOS can decode,
+not what the 12.4 SDK could:
+
+| Format | iOS 8 | Notes |
+|---|---|---|
+| JPEG (`.jpg`, `.jpeg`) | yes | stored back as JPEG, quality 0.92 |
+| PNG (`.png`) | yes | transparency is flattened onto black and lost, saved as JPEG |
+| GIF (`.gif`) | yes | first frame only; animation is not preserved |
+| TIFF (`.tif`, `.tiff`) | yes | converted to JPEG |
+| BMP / DIB | yes | converted to JPEG |
+| HEIC / HEIF | **no** | decoding arrived in iOS 11. On iOS 11+ the picker hands over a `UIImage`, so it works there without changes |
+| WebP | **no** | iOS 14 and later |
+| JPEG 2000 | **no** | macOS only |
+| RAW / DNG | **no** | needs `CIRAWFilter` from iOS 10 |
+| SVG, PDF | **no** | not decodable by `UIImage` |
+
+Two consequences worth knowing: a transparent PNG traces as black, because JPEG has no
+alpha channel; and an animated GIF traces as one still frame. Both are decided by
+`UIImageJPEGRepresentation` in `RootViewController.m`.
+
+To see what a given device actually supports:
+
+```objc
+CFShow(CGImageSourceCopyTypeIdentifiers());   /* ImageIO's own list, per OS version */
+```
+
 ## Architecture notes
 
 **Mode.** `TLModeAdjust` / `TLModeLocked` in `RootViewController`. Everything
