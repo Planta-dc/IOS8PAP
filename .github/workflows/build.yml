@@ -259,6 +259,90 @@ jobs:
             echo "(skipping Mach-O inspection: binary or llvm-objdump unavailable)"
           fi
 
+      # "32-bit" is now checked, not assumed: read the Mach-O slices back out of
+      # the binary that was actually built.
+      - name: Verify the binary contains the requested slices
+        env:
+          ARCH_PROFILE: ${{ inputs.archs }}
+        run: |
+          set -euo pipefail
+
+          BIN="$(find .theos -type f -name TraceLock -perm -u+x 2>/dev/null | head -n1 || true)"
+          if [ -z "$BIN" ]; then
+            DEB="$(ls packages/*.deb 2>/dev/null | head -n1 || true)"
+            if [ -n "$DEB" ]; then
+              rm -rf .deb-extract && mkdir -p .deb-extract
+              dpkg-deb -x "$DEB" .deb-extract
+              BIN="$(find .deb-extract -type f -name TraceLock | head -n1 || true)"
+            fi
+          fi
+          if [ -z "$BIN" ]; then
+            echo "::error::No built TraceLock binary found (looked in .theos/ and packages/*.deb)"
+            exit 1
+          fi
+          echo "==> inspecting $BIN"
+          python3 - "$BIN" "$ARCH_PROFILE" <<'PY'
+          import struct, sys, pathlib
+
+          ARM = {6: 'armv6', 9: 'armv7', 11: 'armv7s', 12: 'armv7k'}
+          ARM64 = {0: 'arm64', 1: 'arm64v8', 2: 'arm64e'}
+
+
+          def slice_name(cputype, cpusubtype):
+              sub = cpusubtype & 0x00FFFFFF
+              if cputype == 12:
+                  return ARM.get(sub, 'arm(sub%d)' % sub)
+              if cputype == 0x0100000C:
+                  return ARM64.get(sub, 'arm64(sub%d)' % sub)
+              return 'cputype(%d)' % cputype
+
+
+          def slices(path):
+              data = pathlib.Path(path).read_bytes()
+              if len(data) < 8:
+                  raise SystemExit('file too small to be a Mach-O binary')
+              magic = struct.unpack('>I', data[:4])[0]
+              found = []
+              if magic in (0xCAFEBABE, 0xCAFEBABF):      # universal binary
+                  count = struct.unpack('>I', data[4:8])[0]
+                  step = 32 if magic == 0xCAFEBABF else 20
+                  for i in range(count):
+                      off = 8 + i * step
+                      if off + 12 > len(data):
+                          raise SystemExit('truncated fat header')
+                      cputype, cpusubtype = struct.unpack('>ii', data[off:off + 8])
+                      found.append(slice_name(cputype, cpusubtype))
+              else:
+                  le = struct.unpack('<I', data[:4])[0]
+                  if le not in (0xFEEDFACE, 0xFEEDFACF):
+                      raise SystemExit('not a Mach-O binary')
+                  cputype, cpusubtype = struct.unpack('<ii', data[4:12])
+                  found.append(slice_name(cputype, cpusubtype))
+              return found
+
+
+          expected = {
+              'all-three': ['armv7', 'armv7s', 'arm64'],
+              'armv7-arm64': ['armv7', 'arm64'],
+              'arm64-only': ['arm64'],
+          }[sys.argv[2]]
+
+          found = slices(sys.argv[1])
+          print('slices found   :', ' '.join(found) or '(none)')
+          print('slices expected:', ' '.join(expected))
+
+          missing = [a for a in expected if a not in found]
+          if missing:
+              print('::error::missing architecture slice(s): ' + ', '.join(missing))
+              print('::error::32-bit slices need an SDK of 13.7 or older and '
+                    'ARCHS that includes armv7/armv7s')
+              raise SystemExit(1)
+
+          if 'armv7' in found or 'armv7s' in found:
+              print('OK: 32-bit slices are present -- this package runs on armv7/armv7s devices')
+          print('OK: the package is a fat binary with the requested slices')
+          PY
+
       - name: Inspect the package
         run: |
           set -euo pipefail
@@ -289,6 +373,7 @@ jobs:
             echo "| Input | Value |"
             echo "| --- | --- |"
             echo "| Deployment target | **iOS $DEPLOYMENT_TARGET** (verified from the compiler log) |"
+            echo "| Slices | verified from the built Mach-O |"
             echo "| Compile SDK | \`${{ inputs.sdk }}\` |"
             echo "| Architectures | \`${{ inputs.archs }}\` |"
             echo "| Format | \`${{ inputs.package_format }}\` |"
