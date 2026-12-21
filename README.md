@@ -296,6 +296,38 @@ Things worth knowing:
 - If the prebuilt toolchain ever stops running on `ubuntu-latest`, pin
   `runs-on: ubuntu-22.04`.
 
+## Where the "iOS 8" claim is documented
+
+Apple does not publish a public table of "SDK X can build for deployment target Y".
+The record lives inside each SDK, in `SDKSettings.plist`, and the CI job reads it:
+
+```
+SDK            : iphoneos12.4
+minimum it can build for : 8.0
+maximum it can build for : 12.4.99
+we ask for               : 8.0
+OK: this SDK supports deployment target 8.0 (its floor is 8.0)
+```
+
+You can check the same file yourself — it is `$THEOS/sdks/iPhoneOS12.4.sdk/SDKSettings.plist`,
+and `SupportedTargets → iphoneos → MinimumDeploymentTarget` is the floor. If a future
+SDK ever records a floor above 8.0, the job fails with
+"This SDK cannot produce a 8.0 binary".
+
+Supporting references:
+
+| Claim | Reference |
+|---|---|
+| The deployment target is the oldest OS the app runs on | Apple, [`MinimumOSVersion`](https://developer.apple.com/documentation/bundleresources/information-property-list/minimumosversion): "the minimum version of the operating system required for the app to run" |
+| A newer SDK can build for an older OS | the `SDKSettings.plist` floor above; the SDK only has to be ≥ the deployment target |
+| iOS 8 support was dropped later, not earlier | [Xcode 12 release notes](https://developer.apple.com/documentation/xcode-release-notes/xcode-12-release-notes): "The Xcode 12 release supports on-device debugging for iOS 9 and later" — i.e. the floor became 9.0 with the iOS 14 SDK, after 12.4 |
+| Unannotated use of a newer API is a compile error here | clang's `-Wunguarded-availability` ([Clang 5 release notes](https://prereleases.llvm.org/5.0.0/rc3/tools/clang/docs/ReleaseNotes.html)) plus Theos' `-Werror` |
+| The binary really declares 8.0 | `LC_VERSION_MIN_IPHONEOS` in each slice, read by the verify step |
+
+The honest limit: these documents and checks establish that the *toolchain* and the
+*binary's metadata* are iOS 8.0. They cannot establish that the app behaves correctly
+once running on iOS 8 — only a device can, which is what the checklist below is for.
+
 ## Building for 32-bit devices (armv7 / armv7s)
 
 This is the default, not an option: `ARCHS = armv7 armv7s arm64` in the Makefile,

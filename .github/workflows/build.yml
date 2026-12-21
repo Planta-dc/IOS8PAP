@@ -305,6 +305,17 @@ jobs:
           print('OK: this SDK supports deployment target %s (its floor is %s)' % (target, lowest))
           print('::notice title=Apple says this SDK can build for iOS %s::%s allows '
                 'deployment targets %s to %s' % (target, name, lowest, max(maxs, key=as_tuple) if maxs else '?'))
+
+          # The raw keys, so the claim can be checked against the file that made it.
+          targets = settings.get('SupportedTargets') or {}
+          raw = targets.get('iphoneos') or targets.get('iPhoneOS') or {}
+          if isinstance(raw, dict) and raw:
+              pairs = ', '.join('%s=%s' % (key, raw[key]) for key in sorted(raw))
+              print('::notice title=SDKSettings.plist SupportedTargets.iphoneos::%s' % pairs)
+              for key in ('MinimumDeploymentTarget', 'DefaultDeploymentTarget',
+                          'MaximumDeploymentTarget', 'Archs'):
+                  if key in raw:
+                      print('  %-24s %s' % (key, raw[key]))
           SDKSETTINGS_EOF
 
       - name: Validate bundle metadata
