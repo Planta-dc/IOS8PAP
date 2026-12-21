@@ -9,6 +9,11 @@ screen jumps to maximum brightness, hides its controls, stops responding to
 touch, and you lay a sheet of paper on the glass and trace what shows through.
 Because the image cannot move while locked, tracing stays aligned.
 
+**Building your own?** [`docs/MAKING-APPS.md`](docs/MAKING-APPS.md) walks through the
+whole process — toolchain setup, Makefile, iOS 8 API rules, the four checks that prove a
+build really is an iOS 8 build, packaging, CI and an error catalogue taken from this
+repository's own mistakes.
+
 ## What it does
 
 | Feature | Behaviour |
@@ -45,6 +50,7 @@ Because the image cannot move while locked, tracing stays aligned.
 │   ├── make-assets.sh            Regenerates icons, launch images, demo photo
 │   └── art/                      Artwork masters (not tracked, ~27 MB)
 ├── .github/workflows/build.yml   Manual-dispatch CI: builds a .deb/.ipa
+├── docs/MAKING-APPS.md           How to build an iOS 8 app this way, start to finish
 └── README.md
 ```
 
