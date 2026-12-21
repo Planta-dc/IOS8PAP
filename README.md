@@ -44,6 +44,7 @@ Because the image cannot move while locked, tracing stays aligned.
 ├── tools/
 │   ├── make-assets.sh            Regenerates icons, launch images, demo photo
 │   └── art/                      Artwork masters (not tracked, ~27 MB)
+├── .github/workflows/build.yml   Manual-dispatch CI: builds a .deb/.ipa
 └── README.md
 ```
 
@@ -134,6 +135,12 @@ ls "$THEOS/sdks"
 ```sh
 cd /path/to/IOS8PAP
 make clean package
+
+# Pin the SDK instead of using the newest one installed:
+make clean package SDK_VERSION=13.7
+
+# 64-bit only, if you have no older SDK to hand:
+make clean package SDK_VERSION=latest ARCHS=arm64
 ```
 
 Output: `packages/com.example.tracelock_1.0.0_iphoneos-arm.deb`
@@ -183,6 +190,50 @@ zip -qr TraceLock.ipa Payload
 | `.deb` above | **Jailbroken device.** Rootful install to `/Applications`, only an `ldid` pseudo-signature — no Apple certificate involved |
 | `.ipa` above | **Jailbroken device with AppSync** (or another installer that permits unsigned/ad-hoc apps). The IPA is not signed by Apple, so a stock device will refuse it |
 | Stock, non-jailbroken device | A different distribution setup entirely: Apple Developer signing identity + provisioning profile, a sandboxed build, re-signed binary, and installation via Xcode/TestFlight/MDM. Nothing in this repo produces that, and a rootful jailbreak-style app is not a drop-in for it |
+
+## Continuous integration (manual dispatch only)
+
+`.github/workflows/build.yml` builds a package on GitHub Actions, and it **only
+runs when a human starts it** — there is no `push`, `pull_request` or `schedule`
+trigger. Start it from **Actions → Build TraceLock → Run workflow**, or:
+
+```sh
+gh workflow run "Build TraceLock" \
+  -f sdk=iPhoneOS13.7 -f archs=all-three -f package_format=deb
+```
+
+| Input | Options | Notes |
+|---|---|---|
+| `sdk` | `iPhoneOS13.7` (default), `iPhoneOS12.4`, `iPhoneOS10.3`, `latest` | 32-bit slices need iOS 13 or older; the workflow refuses `latest` + 32-bit |
+| `archs` | `all-three` (default), `armv7-arm64`, `arm64-only` | maps to `ARCHS` |
+| `package_format` | `deb` (default), `ipa` | passed to `make package` |
+| `final_package` | boolean, default `false` | adds `FINALPACKAGE=1` |
+| `use_cache` | boolean, default `true` | reuse the cached `~/theos`; uncheck to refresh toolchain/SDK |
+
+What a run does:
+
+1. restores the cached Theos install (toolchain + SDK) if there is one;
+2. `apt-get` the Debian build dependencies;
+3. clones Theos, downloads the prebuilt Linux iOS toolchain, fetches `ldid` from
+   the Procursus release (Ubuntu has no `ldid` package and Theos only looks for
+   it on `PATH`), then installs the chosen SDK with `$THEOS/bin/install-sdk`;
+4. validates `Resources/Info.plist` and that the icons/launch images it
+   references exist;
+5. `make clean package SDK_VERSION=… ARCHS="…" PACKAGE_FORMAT=…`;
+6. prints `dpkg-deb --info/--contents`, writes a SHA-256 for each package, and
+   uploads `TraceLock-<format>-<archs>-<sdk>` as a 14-day artifact.
+
+Things worth knowing:
+
+- A cold run downloads ~1 GB of toolchain, so the first build is slow (roughly
+  5–10 minutes); cached runs take about a minute.
+- No secrets are required. The default `GITHUB_TOKEN` is passed to `install-sdk`
+  only to stay clear of GitHub's anonymous API rate limit.
+- The artifact is a **jailbroken-device** package: a `.deb` carrying an `ldid`
+  pseudo-signature, or an `.ipa` for AppSync-style installers. It is not
+  App Store-signable as-is.
+- If the prebuilt toolchain ever stops running on `ubuntu-latest`, pin
+  `runs-on: ubuntu-22.04`.
 
 ## Test checklist
 
