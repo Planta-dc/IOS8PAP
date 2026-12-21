@@ -203,14 +203,14 @@ GitHub Actions, and it **only runs when a human starts it**: there is no `push`,
 
 ```sh
 gh workflow run "Build TraceLock (iOS 8.0)" \
-  -f sdk=iPhoneOS12.4 -f archs=all-three -f package_format=deb
+  -f sdk=iPhoneOS12.4 -f archs=all-three -f package_format=ipa
 ```
 
 | Input | Options | Notes |
 |---|---|---|
 | `sdk` | `iPhoneOS11.4`, `iPhoneOS12.4` (default), `iPhoneOS13.7` | **compile SDK only** — what the app runs on stays 8.0 |
 | `archs` | `all-three` (default), `armv7-arm64`, `arm64-only` | maps to `ARCHS` |
-| `package_format` | `deb` (default), `ipa` | passed to `make package` |
+| `package_format` | `ipa` (default), `deb` | `ipa` = normal app package; `deb` = jailbroken-device package |
 | `final_package` | boolean, default `false` | adds `FINALPACKAGE=1` |
 | `use_cache` | boolean, default `true` | reuse the cached `~/theos`; uncheck to refresh toolchain/SDK |
 
