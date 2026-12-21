@@ -1,25 +1,30 @@
-name: Build TraceLock
+name: Build TraceLock (iOS 8.0)
 
 # Manual activation only, on purpose: nothing here runs on push, pull_request or
 # a schedule. Start a build from the Actions tab ("Run workflow") or with:
-#   gh workflow run "Build TraceLock" -f archs=arm64-only
+#   gh workflow run "Build TraceLock (iOS 8.0)" -f archs=all-three
+#
+# The deployment target is pinned to iOS 8.0 and verified after the build: the
+# job fails unless every compile unit was given -miphoneos-version-min=8.0.
 on:
   workflow_dispatch:
     inputs:
       sdk:
         description: >-
-          iOS SDK to build against. armv7 / armv7s need iOS 13 or earlier
-          (Apple removed the 32-bit slices in the iOS 14 SDK).
+          SDK to compile against. This does not change the deployment target,
+          which is always iOS 8.0. Older SDKs are closer to the iOS 8 era; 32-bit
+          slices (armv7/armv7s) require iOS 13.7 or older.
         type: choice
         required: true
-        default: iPhoneOS13.7
+        default: iPhoneOS9.3
         options:
-          - iPhoneOS13.7
-          - iPhoneOS12.4
+          - iPhoneOS9.3
           - iPhoneOS10.3
-          - latest
+          - iPhoneOS11.4
+          - iPhoneOS12.4
+          - iPhoneOS13.7
       archs:
-        description: Architecture set
+        description: Architecture set (all of them are built for iOS 8.0)
         type: choice
         required: true
         default: all-three
@@ -53,13 +58,30 @@ concurrency:
 
 jobs:
   build:
-    name: Build ${{ inputs.package_format }} (${{ inputs.archs }}, ${{ inputs.sdk }})
+    name: iOS 8.0 · ${{ inputs.package_format }} · ${{ inputs.archs }} · ${{ inputs.sdk }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
+
+    env:
+      # The floor the app runs on. Passed to Theos as the 4th TARGET component
+      # (iphone:clang:<sdk>:<deployment>) and re-checked after the build.
+      DEPLOYMENT_TARGET: "8.0"
 
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
+
+      - name: The deployment target is 8.0 — confirm the project agrees
+        run: |
+          set -euo pipefail
+          makefile_value="$(grep -oE 'DEPLOYMENT_TARGET \?= [0-9.]+' Makefile | awk '{print $3}')"
+          plist_value="$(python3 -c "import plistlib;print(plistlib.load(open('Resources/Info.plist','rb'))['MinimumOSVersion'])")"
+          echo "Makefile DEPLOYMENT_TARGET : ${makefile_value:-<missing>}"
+          echo "Info.plist MinimumOSVersion : ${plist_value:-<missing>}"
+          if [ "$makefile_value" != "$DEPLOYMENT_TARGET" ] || [ "$plist_value" != "$DEPLOYMENT_TARGET" ]; then
+            echo "::error::Project and workflow disagree about the deployment target"
+            exit 1
+          fi
 
       # The toolchain is ~1 GB and the SDK several hundred MB, so a cold run is
       # slow. The key includes the SDK choice, so switching SDKs does not restore
@@ -70,17 +92,24 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/theos
-          key: theos-${{ runner.os }}-${{ runner.arch }}-${{ inputs.sdk }}-v1
+          key: theos-${{ runner.os }}-${{ runner.arch }}-${{ inputs.sdk }}-v2
           restore-keys: |
             theos-${{ runner.os }}-${{ runner.arch }}-${{ inputs.sdk }}-
 
-      - name: Fail fast on an impossible SDK/architecture combination
-        if: ${{ inputs.archs != 'arm64-only' && inputs.sdk == 'latest' }}
+      - name: Refuse an SDK that cannot build 32-bit slices
+        if: ${{ inputs.archs != 'arm64-only' }}
+        env:
+          SDK: ${{ inputs.sdk }}
         run: |
-          echo "::error::32-bit architectures cannot link against the 'latest' iOS SDK."
-          echo "Apple removed armv7/armv7s slices in the iOS 14 SDK. Pick iPhoneOS13.7"
-          echo "(or older), or choose the arm64-only architecture set."
-          exit 1
+          set -euo pipefail
+          version="${SDK#iPhoneOS}"
+          major="${version%%.*}"
+          if [ "$major" -ge 14 ]; then
+            echo "::error::The iOS $major SDK has no armv7/armv7s slices."
+            echo "Pick iPhoneOS13.7 or older, or use the arm64-only architecture set."
+            exit 1
+          fi
+          echo "SDK $version still ships 32-bit slices."
 
       - name: Install Theos, toolchain, ldid and the iOS SDK
         if: ${{ steps.theos-cache.outputs.cache-hit != 'true' }}
@@ -94,8 +123,8 @@ jobs:
 
           export THEOS="$HOME/theos"
 
-          # Theos itself needs these on Debian/Ubuntu (same list its own
-          # installer uses, plus the SSL/XML development headers).
+          # Theos itself needs these on Debian/Ubuntu (the list its own installer
+          # uses, plus the SSL/XML development headers).
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential fakeroot rsync curl perl zip git libtinfo6 \
@@ -107,7 +136,7 @@ jobs:
           fi
 
           # Prebuilt Linux iOS toolchain: the same archive Theos' own Linux
-          # installer downloads (bin/install-theos), pinned only to "latest".
+          # installer downloads (bin/install-theos).
           if [ ! -x "$THEOS/toolchain/linux/iphone/bin/clang" ]; then
             echo "==> downloading the iOS toolchain for $(uname -m)"
             mkdir -p "$THEOS/toolchain"
@@ -126,18 +155,17 @@ jobs:
             chmod +x "$THEOS/bin/ldid"
           fi
 
-          # $SDK is either an explicit SDK name (iPhoneOS13.7) or "latest".
           # install-sdk pulls the matching tarball from theos/sdks releases and
           # exits non-zero if the SDK is already present, hence the guard.
           if [ ! -d "$THEOS/sdks/$SDK.sdk" ]; then
-            echo "==> installing $SDK SDK"
+            echo "==> installing the $SDK SDK"
             "$THEOS/bin/install-sdk" "$SDK"
           fi
 
           echo "==> SDKs available:"
           ls -1 "$THEOS/sdks"
 
-      - name: Sanity-check project metadata
+      - name: Validate bundle metadata
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -150,16 +178,16 @@ jobs:
           for name in ('Default.png', 'Default@2x.png', 'Default-568h@2x.png'):
               if not pathlib.Path('Resources', name).exists():
                   missing.append('launch image ' + name)
-          print('bundle id :', info['CFBundleIdentifier'])
-          print('version   :', info['CFBundleShortVersionString'], '(', info['CFBundleVersion'], ')')
-          print('min iOS   :', info['MinimumOSVersion'])
+          print('bundle id  :', info['CFBundleIdentifier'])
+          print('version    :', info['CFBundleShortVersionString'], '(', info['CFBundleVersion'], ')')
+          print('min iOS    :', info['MinimumOSVersion'])
           if missing:
               print('MISSING:', ', '.join(missing))
               sys.exit(1)
           print('icons/launch images: all present')
           PY
 
-      - name: Build the package
+      - name: Build the iOS 8.0 package
         env:
           ARCH_PROFILE: ${{ inputs.archs }}
           SDK: ${{ inputs.sdk }}
@@ -178,8 +206,8 @@ jobs:
             *)            echo "unknown architecture set: $ARCH_PROFILE"; exit 1 ;;
           esac
 
-          # iPhoneOS13.7 -> 13.7, so the Makefile can pin TARGET instead of using
-          # whatever SDK happens to be newest in $THEOS/sdks.
+          # iPhoneOS9.3 -> 9.3, so the Makefile pins the compile SDK instead of
+          # using whatever happens to be newest in $THEOS/sdks.
           SDK_VERSION="${SDK#iPhoneOS}"
 
           EXTRA=()
@@ -187,12 +215,49 @@ jobs:
             EXTRA+=(FINALPACKAGE=1)
           fi
 
-          echo "==> make package SDK_VERSION=$SDK_VERSION ARCHS=\"$ARCHS_VALUE\" PACKAGE_FORMAT=$FORMAT ${EXTRA[*]:-}"
+          echo "==> make clean package SDK_VERSION=$SDK_VERSION DEPLOYMENT_TARGET=$DEPLOYMENT_TARGET ARCHS=\"$ARCHS_VALUE\" PACKAGE_FORMAT=$FORMAT ${EXTRA[*]:-}"
           make clean package \
             SDK_VERSION="$SDK_VERSION" \
+            DEPLOYMENT_TARGET="$DEPLOYMENT_TARGET" \
             ARCHS="$ARCHS_VALUE" \
             PACKAGE_FORMAT="$FORMAT" \
-            "${EXTRA[@]}"
+            "${EXTRA[@]}" 2>&1 | tee build.log
+
+      # The whole point of this workflow: prove the artifact is an iOS 8 build
+      # rather than trusting the Makefile to have done it.
+      - name: Verify the build targets iOS 8.0
+        env:
+          SDK: ${{ inputs.sdk }}
+        run: |
+          set -euo pipefail
+          export THEOS="$HOME/theos"
+
+          echo "==> deployment-target flags seen in the compiler log:"
+          grep -o -- '-miphoneos-version-min=[0-9.]*' build.log | sort | uniq -c || true
+
+          if ! grep -q -- '-miphoneos-version-min=8.0' build.log; then
+            echo "::error::No -miphoneos-version-min=8.0 in the build log — this is not an iOS 8 build."
+            exit 1
+          fi
+
+          wrong="$(grep -o -- '-miphoneos-version-min=[0-9.]*' build.log | grep -v '=8\.0$' | sort -u || true)"
+          if [ -n "$wrong" ]; then
+            echo "::error::Build used deployment targets other than 8.0: $wrong"
+            exit 1
+          fi
+          echo "OK: every compile/link unit used -miphoneos-version-min=8.0"
+
+          # Best effort: read the Mach-O load commands back out of the binary.
+          # Informational only, so a missing tool can never fail the build.
+          BIN="$(find .theos -type f -name TraceLock -perm -u+x 2>/dev/null | head -n1 || true)"
+          OBJDUMP="$THEOS/toolchain/linux/iphone/bin/llvm-objdump"
+          if [ -n "$BIN" ] && [ -x "$OBJDUMP" ]; then
+            echo "==> Mach-O version load commands in $BIN:"
+            "$OBJDUMP" --macho --private-headers "$BIN" 2>/dev/null \
+              | grep -iE 'LC_VERSION_MIN_IPHONEOS|LC_BUILD_VERSION|version [0-9]+\.[0-9]+' | head -n 20 || true
+          else
+            echo "(skipping Mach-O inspection: binary or llvm-objdump unavailable)"
+          fi
 
       - name: Inspect the package
         run: |
@@ -203,13 +268,11 @@ jobs:
             echo "::error::make package produced nothing in packages/"
             exit 1
           fi
-
           for file in "${packages[@]}"; do
             echo "==> $file"
             ls -lh "$file"
             sha256sum "$file" | tee "$file.sha256"
           done
-
           for deb in packages/*.deb; do
             echo "==> dpkg-deb --info"
             dpkg-deb --info "$deb"
@@ -221,11 +284,12 @@ jobs:
         if: always()
         run: |
           {
-            echo "## TraceLock build"
+            echo "## TraceLock — iOS $DEPLOYMENT_TARGET build"
             echo
             echo "| Input | Value |"
             echo "| --- | --- |"
-            echo "| SDK | \`${{ inputs.sdk }}\` |"
+            echo "| Deployment target | **iOS $DEPLOYMENT_TARGET** (verified from the compiler log) |"
+            echo "| Compile SDK | \`${{ inputs.sdk }}\` |"
             echo "| Architectures | \`${{ inputs.archs }}\` |"
             echo "| Format | \`${{ inputs.package_format }}\` |"
             echo "| FINALPACKAGE | \`${{ inputs.final_package }}\` |"
@@ -243,15 +307,16 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload package
+      - name: Upload package and build log
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: TraceLock-${{ inputs.package_format }}-${{ inputs.archs }}-${{ inputs.sdk }}
+          name: TraceLock-iOS8-${{ inputs.package_format }}-${{ inputs.archs }}-${{ inputs.sdk }}
           path: |
             packages/*.deb
             packages/*.deb.sha256
             packages/*.ipa
             packages/*.ipa.sha256
+            build.log
           if-no-files-found: error
           retention-days: 14

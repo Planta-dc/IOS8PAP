@@ -1,10 +1,16 @@
 # TraceLock — Theos application. See README.md for the full toolchain setup.
 
-# Which iOS SDK to build against. `latest` means "newest one in $THEOS/sdks";
-# pin it when that matters, e.g. CI does `make SDK_VERSION=13.7 package` so the
-# 32-bit slices come from an SDK that still has them.
+# Compile SDK. `latest` means "newest one in $THEOS/sdks". Pin it when that
+# matters: CI uses an older SDK (e.g. 9.3) because 32-bit slices are gone from
+# the iOS 14+ SDKs.
 SDK_VERSION ?= latest
-TARGET := iphone:clang:$(SDK_VERSION):8.0
+
+# Deployment target: the iOS version the app RUNS on. This is what makes the
+# app an iOS 8 app; the SDK above only affects which headers get compiled
+# against. CI asserts that the build really used 8.0.
+DEPLOYMENT_TARGET ?= 8.0
+
+TARGET := iphone:clang:$(SDK_VERSION):$(DEPLOYMENT_TARGET)
 
 # armv7s (iPhone 5) and armv7 are 32-bit slices. Apple stopped shipping 32-bit
 # slices in the iOS 14 SDK, so this line needs an iOS <= 13 SDK. On a newer
