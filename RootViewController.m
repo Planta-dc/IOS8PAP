@@ -519,15 +519,6 @@ didFinishPickingMediaWithInfo:(NSDictionary *)info {
     [self persistState];
 }
 
-- (UIImage *)bundledDemoImage {
-    NSBundle *bundle = [NSBundle mainBundle];
-    NSString *path = [bundle pathForResource:@"demo" ofType:@"jpg" inDirectory:@"Images"];
-    if (path == nil) {
-        path = [bundle pathForResource:@"demo" ofType:@"jpg"];
-    }
-    return (path != nil) ? [UIImage imageWithContentsOfFile:path] : nil;
-}
-
 #pragma mark - Persistence
 
 - (BOOL)writeImageToDocuments:(UIImage *)image {
@@ -560,21 +551,18 @@ didFinishPickingMediaWithInfo:(NSDictionary *)info {
     NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
     NSString *path = [defaults stringForKey:kDefaultsImagePathKey];
 
-    UIImage *image = nil;
-    if (path.length > 0) {
-        image = [UIImage imageWithContentsOfFile:path];
-        if (image != nil) {
-            self.savedImagePath = path;
-        }
-    }
-    if (image == nil) {
-        // Nothing saved yet (or the file was deleted): start with the bundled
-        // line drawing so the app is usable on first launch.
-        image = [self bundledDemoImage];
-    }
-    if (image == nil) {
+    if (path.length == 0) {
+        // First launch: nothing saved, so the empty label stays visible and the
+        // user picks their own photo.
         return;
     }
+
+    UIImage *image = [UIImage imageWithContentsOfFile:path];
+    if (image == nil) {
+        // The file was deleted since it was saved; fall back to the empty state.
+        return;
+    }
+    self.savedImagePath = path;
 
     [self.traceImageView loadImage:image];
 
