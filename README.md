@@ -76,10 +76,30 @@ not what the 12.4 SDK could:
 | TIFF (`.tif`, `.tiff`) | yes | converted to JPEG |
 | BMP / DIB | yes | converted to JPEG |
 | HEIC / HEIF | **no** | decoding arrived in iOS 11. On iOS 11+ the picker hands over a `UIImage`, so it works there without changes |
-| WebP | **no** | iOS 14 and later |
+| WebP | **not with this build** | iOS has no WebP decoder before 14; linkable via libwebp, see below |
 | JPEG 2000 | **no** | macOS only |
 | RAW / DNG | **no** | needs `CIRAWFilter` from iOS 10 |
 | SVG, PDF | **no** | not decodable by `UIImage` |
+
+### WebP
+
+iOS cannot decode WebP before iOS 14 — that is the system `ImageIO` decoder, and this
+build does not link one of its own. But nothing stops a Theos app from decoding it
+itself, which is what "Theos has WebP support" amounts to:
+
+- **Static**: build `libwebpdecoder.a` for `armv7`, `armv7s` and `arm64`, add
+  `-lwebpdecoder` plus the header path, and decode bytes to RGBA before handing pixels
+  to `UIImage`. Works on stock iOS 8, costs roughly 200–300 KB of decoder.
+- **Dynamic**: link the bootstrap's shared library (`-lwebp`, `Depends: libwebp7` in
+  `control`) — Procursus ships `libwebp7`/`libwebp-dev`, and Elucubratus-style
+  bootstraps have carried libwebp for years. No extra size, but only works where that
+  package is installed.
+
+Theos bundles neither — `$THEOS/vendor/lib` and `$THEOS/vendor/include` are empty
+submodule placeholders — so the library has to come from one of the two routes above.
+Linking either one is a small change; what is missing is a way to *open* a `.webp`,
+since `UIImagePickerController` only offers photos the library already understands. That
+needs `UIDocumentPickerViewController` (available since iOS 8) or an "Open in" handler.
 
 Two consequences worth knowing: a transparent PNG traces as black, because JPEG has no
 alpha channel; and an animated GIF traces as one still frame. Both are decided by
