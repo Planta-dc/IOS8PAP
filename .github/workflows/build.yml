@@ -242,6 +242,71 @@ jobs:
           echo "OK: iOS 9.0 API rejected with an availability error"
           rm -f probe-ios8.m probe-ios9.m probe-ios8.log probe-ios9.log
 
+      # Every Apple SDK ships SDKSettings.plist, and it records the range of
+      # deployment targets that SDK is willing to produce. That is Apple's own
+      # answer to "can this SDK build for iOS 8?", so read it instead of guessing.
+      - name: The SDK itself supports an iOS 8.0 deployment target
+        env:
+          SDK: ${{ inputs.sdk }}
+        run: |
+          set -euo pipefail
+          export THEOS="$HOME/theos"
+          python3 - "$THEOS/sdks/$SDK.sdk/SDKSettings.plist" "$DEPLOYMENT_TARGET" <<'SDKSETTINGS_EOF'
+          import plistlib, sys
+
+          path, target = sys.argv[1], sys.argv[2]
+          try:
+              with open(path, 'rb') as handle:
+                  settings = plistlib.load(handle)
+          except FileNotFoundError:
+              print('::notice title=SDK metadata unavailable::%s does not ship '
+                    'SDKSettings.plist; skipping the deployment-target range check' % path)
+              raise SystemExit(0)
+
+
+          def walk(node, trail=()):
+              if isinstance(node, dict):
+                  for key, value in node.items():
+                      if key in ('MinimumDeploymentTarget', 'MaximumDeploymentTarget'):
+                          yield trail + (key,), value
+                      yield from walk(value, trail + (key,))
+              elif isinstance(node, list):
+                  for index, value in enumerate(node):
+                      yield from walk(value, trail + (index,))
+
+
+          found = list(walk(settings))
+          mins = [value for trail, value in found if trail[-1] == 'MinimumDeploymentTarget']
+          maxs = [value for trail, value in found if trail[-1] == 'MaximumDeploymentTarget']
+
+          name = settings.get('CanonicalName') or settings.get('DisplayName') or path
+          print('SDK            :', name)
+          print('SDK version    :', settings.get('Version'))
+          print('minimum it can build for :', ', '.join(sorted(set(map(str, mins)))) or '(not recorded)')
+          print('maximum it can build for :', ', '.join(sorted(set(map(str, maxs)))) or '(not recorded)')
+          print('we ask for               :', target)
+
+
+          def as_tuple(text):
+              return tuple(int(part) for part in str(text).split('.') if part.isdigit())
+
+
+          lowest = min(mins, key=as_tuple) if mins else None
+          if lowest is None:
+              print('::notice title=SDK metadata partial::no MinimumDeploymentTarget recorded; '
+                    'nothing to compare')
+              raise SystemExit(0)
+
+          if as_tuple(target) < as_tuple(lowest):
+              print('::error::This SDK cannot produce a %s binary: its own minimum '
+                    'deployment target is %s' % (target, lowest))
+              raise SystemExit(1)
+
+          print('OK: this SDK supports deployment target %s (its floor is %s)' % (target, lowest))
+          print('::notice title=Apple says this SDK can build for iOS %s::%s allows '
+                'deployment targets %s to %s' % (target, name, lowest, max(maxs, key=as_tuple) if maxs else '?'))
+          SDKSETTINGS_EOF
+
       - name: Validate bundle metadata
         run: |
           set -euo pipefail
