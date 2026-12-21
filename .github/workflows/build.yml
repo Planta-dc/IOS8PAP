@@ -356,7 +356,7 @@ jobs:
           echo "THEOS      : $THEOS"
           echo "clang      : $(command -v clang || echo MISSING)"
           echo "ldid       : $(command -v ldid || echo MISSING)"
-          echo "make       : $(make --version | head -n1)"
+          echo "make       : $(make --version | sed -n '1p')"
           echo "SDKs       : $(ls -1 "$THEOS/sdks" | tr '\n' ' ')"
           echo "toolchain  : $(ls -d "$THEOS/toolchain/linux/iphone" 2>/dev/null || echo MISSING)"
 
@@ -593,11 +593,16 @@ jobs:
             echo "==> dpkg-deb --info"
             dpkg-deb --info "$deb"
             echo "==> dpkg-deb --contents (first 30 entries)"
-            dpkg-deb --contents "$deb" | head -n 30
+            # Read the listing in full first: `dpkg-deb | head` dies of SIGPIPE on
+            # packages with more than 30 entries, and `set -o pipefail` turns that
+            # into a failed job.
+            contents="$(dpkg-deb --contents "$deb")"
+            printf '%s\n' "$contents" | head -n 30
           done
           for ipa in packages/*.ipa; do
             echo "==> unzip -l $ipa (first 30 entries)"
-            unzip -l "$ipa" | head -n 30
+            listing_raw="$(unzip -l "$ipa")"      # same SIGPIPE trap as above
+            printf '%s\n' "$listing_raw" | head -n 30
             listing="$(unzip -Z1 "$ipa")"
             app="$(printf '%s\n' "$listing" | sed -n 's#^\(Payload/[^/]*\.app\)/$#\1#p' | head -n1)"
             if [ -z "$app" ]; then
