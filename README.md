@@ -136,8 +136,11 @@ ls "$THEOS/sdks"
 cd /path/to/IOS8PAP
 make clean package
 
-# Pin the SDK instead of using the newest one installed:
-make clean package SDK_VERSION=13.7
+# Pin the compile SDK instead of using the newest one installed:
+make clean package SDK_VERSION=9.3
+
+# The deployment target (what the app runs on) is separate and defaults to 8.0:
+make clean package DEPLOYMENT_TARGET=8.0
 
 # 64-bit only, if you have no older SDK to hand:
 make clean package SDK_VERSION=latest ARCHS=arm64
@@ -193,35 +196,59 @@ zip -qr TraceLock.ipa Payload
 
 ## Continuous integration (manual dispatch only)
 
-`.github/workflows/build.yml` builds a package on GitHub Actions, and it **only
-runs when a human starts it** — there is no `push`, `pull_request` or `schedule`
-trigger. Start it from **Actions → Build TraceLock → Run workflow**, or:
+`.github/workflows/build.yml` — "Build TraceLock (iOS 8.0)" — builds a package on
+GitHub Actions, and it **only runs when a human starts it**: there is no `push`,
+`pull_request` or `schedule` trigger. Start it from **Actions → Build TraceLock
+(iOS 8.0) → Run workflow**, or:
 
 ```sh
-gh workflow run "Build TraceLock" \
-  -f sdk=iPhoneOS13.7 -f archs=all-three -f package_format=deb
+gh workflow run "Build TraceLock (iOS 8.0)" \
+  -f sdk=iPhoneOS9.3 -f archs=all-three -f package_format=deb
 ```
 
 | Input | Options | Notes |
 |---|---|---|
-| `sdk` | `iPhoneOS13.7` (default), `iPhoneOS12.4`, `iPhoneOS10.3`, `latest` | 32-bit slices need iOS 13 or older; the workflow refuses `latest` + 32-bit |
+| `sdk` | `iPhoneOS9.3` (default), `10.3`, `11.4`, `12.4`, `13.7` | **compile SDK only** — the deployment target stays 8.0 |
 | `archs` | `all-three` (default), `armv7-arm64`, `arm64-only` | maps to `ARCHS` |
 | `package_format` | `deb` (default), `ipa` | passed to `make package` |
 | `final_package` | boolean, default `false` | adds `FINALPACKAGE=1` |
 | `use_cache` | boolean, default `true` | reuse the cached `~/theos`; uncheck to refresh toolchain/SDK |
 
+### It is an iOS 8 build, and the job proves it
+
+The deployment target is `8.0` in two places — `Makefile` (4th `TARGET`
+component) and `Resources/Info.plist` (`MinimumOSVersion`) — and the workflow
+refuses to continue if those two disagree. After compiling, it greps the captured
+`build.log` and **fails the job unless every compile/link unit was given
+`-miphoneos-version-min=8.0`**, and unless no other deployment target appears. The
+log is uploaded with the package so the claim is auditable, and the Mach-O
+`LC_VERSION_MIN_IPHONEOS` load command is printed as a best-effort cross-check.
+
+> **Why the default SDK is 9.3, not 8.x:** Theos' SDK repository does not publish
+> an iOS 8.x SDK — the oldest is `iPhoneOS9.3`. That is fine: the SDK is the
+> header/ABI set you compile against, while the deployment target is the OS the
+> binary declares it needs. Compiling against 9.3 with
+> `-miphoneos-version-min=8.0` produces an app that runs on iOS 8.0. The SDK only
+> has to be **≥** the deployment target. The ceiling is the other way round:
+> 32-bit slices (`armv7`, `armv7s`) exist up to the iOS 13.7 SDK and are gone from
+> 14.5 onwards, which is why the workflow refuses a 32-bit build on a 14+ SDK.
+
 What a run does:
 
-1. restores the cached Theos install (toolchain + SDK) if there is one;
-2. `apt-get` the Debian build dependencies;
-3. clones Theos, downloads the prebuilt Linux iOS toolchain, fetches `ldid` from
-   the Procursus release (Ubuntu has no `ldid` package and Theos only looks for
-   it on `PATH`), then installs the chosen SDK with `$THEOS/bin/install-sdk`;
-4. validates `Resources/Info.plist` and that the icons/launch images it
+1. confirms `Makefile` and `Info.plist` agree that the target is 8.0;
+2. restores the cached Theos install (toolchain + SDK) if there is one;
+3. `apt-get` the Debian build dependencies;
+4. clones Theos, downloads the prebuilt Linux iOS toolchain, fetches `ldid` from
+   the Procursus release (Ubuntu has no `ldid` package and Theos only resolves it
+   via `PATH`), then installs the chosen SDK with `$THEOS/bin/install-sdk`;
+5. validates `Resources/Info.plist` and that the icons/launch images it
    references exist;
-5. `make clean package SDK_VERSION=… ARCHS="…" PACKAGE_FORMAT=…`;
-6. prints `dpkg-deb --info/--contents`, writes a SHA-256 for each package, and
-   uploads `TraceLock-<format>-<archs>-<sdk>` as a 14-day artifact.
+6. `make clean package SDK_VERSION=… DEPLOYMENT_TARGET=8.0 ARCHS="…" PACKAGE_FORMAT=…`
+   with the output captured to `build.log`;
+7. asserts the log contains only `-miphoneos-version-min=8.0`;
+8. prints `dpkg-deb --info/--contents`, writes SHA-256 sums, uploads
+   `TraceLock-iOS8-<format>-<archs>-<sdk>` (package + log, 14 days) and writes a
+   step summary.
 
 Things worth knowing:
 
