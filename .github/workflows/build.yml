@@ -384,6 +384,8 @@ jobs:
                   continue
               minos, sdk, how = version
               print('%-8s %-8s %-8s %s' % (name, minos, sdk, how))
+              print('::notice title=slice %s::minimum iOS %s, built with the %s SDK (%s)'
+                    % (name, minos, sdk, how))
               if minos != target:
                   errors.append('slice %s declares minimum iOS %s, expected %s'
                                 % (name, minos, target))
@@ -401,6 +403,9 @@ jobs:
 
           print()
           print('OK: every slice declares minimum iOS %s' % target)
+          print('::notice title=This is an iOS %s build::slices %s, each declaring '
+                'minimum iOS %s -- that is the number the device checks before launching the app'
+                % (target, ' '.join(found), target))
           if 'armv7' in found or 'armv7s' in found:
               print('OK: 32-bit slices present -- this package runs on armv7/armv7s devices')
           PY
