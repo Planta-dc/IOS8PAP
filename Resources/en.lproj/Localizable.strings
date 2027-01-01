@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Open</key>
+	<string>Open</string>
+	<key>Rotate 90°</key>
+	<string>Rotate 90°</string>
+	<key>Flip H</key>
+	<string>Flip H</string>
+	<key>Flip V</key>
+	<string>Flip V</string>
+	<key>Reset</key>
+	<string>Reset</string>
+	<key>Help</key>
+	<string>Help</string>
+	<key>Lock</key>
+	<string>Lock</string>
+	<key>Brightness</key>
+	<string>Brightness</string>
+	<key>Contrast</key>
+	<string>Contrast</string>
+	<key>Opacity</key>
+	<string>Opacity</string>
+	<key>Tap Open to choose a photo.
+
+Drag to move, pinch to zoom, twist with two fingers to rotate.</key>
+	<string>Tap Open to choose a photo.
+
+Drag to move, pinch to zoom, twist with two fingers to rotate.</string>
+	<key>Nothing to lock</key>
+	<string>Nothing to lock</string>
+	<key>Open a photo before locking the screen.</key>
+	<string>Open a photo before locking the screen.</string>
+	<key>No photo library</key>
+	<string>No photo library</string>
+	<key>This device does not expose a photo library.</key>
+	<string>This device does not expose a photo library.</string>
+	<key>Nothing to open</key>
+	<string>Nothing to open</string>
+	<key>That file was empty.</key>
+	<string>That file was empty.</string>
+	<key>WebP not supported</key>
+	<string>WebP not supported</string>
+	<key>This build was compiled without the bundled WebP decoder.</key>
+	<string>This build was compiled without the bundled WebP decoder.</string>
+	<key>Could not open that file</key>
+	<string>Could not open that file</string>
+	<key>TraceLock reads JPEG, PNG, GIF, TIFF and BMP, plus WebP. A corrupt or truncated file cannot be read.</key>
+	<string>TraceLock reads JPEG, PNG, GIF, TIFF and BMP, plus WebP. A corrupt or truncated file cannot be read.</string>
+	<key>Done</key>
+	<string>Done</string>
+	<key>Tracing with the lock</key>
+	<string>Tracing with the lock</string>
+	<key>Open a photo, then drag, pinch and rotate it until it sits where you want it on the screen. Tap Lock and the app raises the screen to full brightness, hides its controls, and stops responding to touch. Lay the paper on the glass and trace the lines you can see through it.</key>
+	<string>Open a photo, then drag, pinch and rotate it until it sits where you want it on the screen. Tap Lock and the app raises the screen to full brightness, hides its controls, and stops responding to touch. Lay the paper on the glass and trace the lines you can see through it.</string>
+	<key>Getting out of the lock</key>
+	<string>Getting out of the lock</string>
+	<key>Touch is disabled, so there are two ways out: shake the device, or press either volume button. Both are ignored for the first 1.5 seconds after locking, so setting the device down cannot unlock it by accident. The volume the device had before locking is restored when you unlock.</key>
+	<string>Touch is disabled, so there are two ways out: shake the device, or press either volume button. Both are ignored for the first 1.5 seconds after locking, so setting the device down cannot unlock it by accident. The volume the device had before locking is restored when you unlock.</string>
+	<key>A true touch lock: Guided Access</key>
+	<string>A true touch lock: Guided Access</string>
+	<key>Shake and volume presses still work while locked, and an app cannot turn those off. For a hardware-level lock, use iOS Guided Access:
+
+1. Settings &gt; General &gt; Accessibility &gt; Guided Access.
+2. Turn Guided Access on and set a passcode.
+3. Open TraceLock, position the photo, and tap Lock.
+4. Triple-click the Home button and tap Start.
+5. To stop touches entirely, triple-click again, then turn Touch off under Options and resume.</key>
+	<string>Shake and volume presses still work while locked, and an app cannot turn those off. For a hardware-level lock, use iOS Guided Access:
+
+1. Settings &gt; General &gt; Accessibility &gt; Guided Access.
+2. Turn Guided Access on and set a passcode.
+3. Open TraceLock, position the photo, and tap Lock.
+4. Triple-click the Home button and tap Start.
+5. To stop touches entirely, triple-click again, then turn Touch off under Options and resume.</string>
+	<key>What TraceLock cannot do</key>
+	<string>What TraceLock cannot do</string>
+	<key>The Home and Sleep/Wake buttons cannot be intercepted by any app. Notification Center and Control Center edge swipes cannot be fully blocked on iOS 8 — with the status bar hidden the first swipe usually just reveals a grabber. Four and five finger iPad multitasking gestures also belong to the system. Guided Access is what removes all of these.</key>
+	<string>The Home and Sleep/Wake buttons cannot be intercepted by any app. Notification Center and Control Center edge swipes cannot be fully blocked on iOS 8 — with the status bar hidden the first swipe usually just reveals a grabber. Four and five finger iPad multitasking gestures also belong to the system. Guided Access is what removes all of these.</string>
+</dict>
+</plist>

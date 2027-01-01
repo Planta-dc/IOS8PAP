@@ -26,7 +26,7 @@ static const CGFloat kHelpButtonHeight = 46.0;
     [self.view addSubview:self.scrollView];
 
     self.doneButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    [self.doneButton setTitle:@"Done" forState:UIControlStateNormal];
+    [self.doneButton setTitle:NSLocalizedString(@"Done", nil) forState:UIControlStateNormal];
     self.doneButton.titleLabel.font = [UIFont boldSystemFontOfSize:17.0];
     [self.doneButton setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
     self.doneButton.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.16];
@@ -36,34 +36,17 @@ static const CGFloat kHelpButtonHeight = 46.0;
               forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:self.doneButton];
 
-    [self addHeading:@"Tracing with the lock"];
-    [self addBody:@"Open a photo, then drag, pinch and rotate it until it sits where you "
-                  @"want it on the screen. Tap Lock and the app raises the screen to full "
-                  @"brightness, hides its controls, and stops responding to touch. Lay the "
-                  @"paper on the glass and trace the lines you can see through it."];
+    [self addHeading:NSLocalizedString(@"Tracing with the lock", nil)];
+    [self addBody:NSLocalizedString(@"Open a photo, then drag, pinch and rotate it until it sits where you want it on the screen. Tap Lock and the app raises the screen to full brightness, hides its controls, and stops responding to touch. Lay the paper on the glass and trace the lines you can see through it.", nil)];
 
-    [self addHeading:@"Getting out of the lock"];
-    [self addBody:@"Touch is disabled, so there are two ways out: shake the device, or press "
-                  @"either volume button. Both are ignored for the first 1.5 seconds after "
-                  @"locking, so setting the device down cannot unlock it by accident. The "
-                  @"volume the device had before locking is restored when you unlock."];
+    [self addHeading:NSLocalizedString(@"Getting out of the lock", nil)];
+    [self addBody:NSLocalizedString(@"Touch is disabled, so there are two ways out: shake the device, or press either volume button. Both are ignored for the first 1.5 seconds after locking, so setting the device down cannot unlock it by accident. The volume the device had before locking is restored when you unlock.", nil)];
 
-    [self addHeading:@"A true touch lock: Guided Access"];
-    [self addBody:@"Shake and volume presses still work while locked, and an app cannot turn "
-                  @"those off. For a hardware-level lock, use iOS Guided Access:\n\n"
-                  @"1. Settings > General > Accessibility > Guided Access.\n"
-                  @"2. Turn Guided Access on and set a passcode.\n"
-                  @"3. Open TraceLock, position the photo, and tap Lock.\n"
-                  @"4. Triple-click the Home button and tap Start.\n"
-                  @"5. To stop touches entirely, triple-click again, then turn Touch off "
-                  @"under Options and resume."];
+    [self addHeading:NSLocalizedString(@"A true touch lock: Guided Access", nil)];
+    [self addBody:NSLocalizedString(@"Shake and volume presses still work while locked, and an app cannot turn those off. For a hardware-level lock, use iOS Guided Access:\n\n1. Settings > General > Accessibility > Guided Access.\n2. Turn Guided Access on and set a passcode.\n3. Open TraceLock, position the photo, and tap Lock.\n4. Triple-click the Home button and tap Start.\n5. To stop touches entirely, triple-click again, then turn Touch off under Options and resume.", nil)];
 
-    [self addHeading:@"What TraceLock cannot do"];
-    [self addBody:@"The Home and Sleep/Wake buttons cannot be intercepted by any app. "
-                  @"Notification Center and Control Center edge swipes cannot be fully "
-                  @"blocked on iOS 8 — with the status bar hidden the first swipe usually "
-                  @"just reveals a grabber. Four and five finger iPad multitasking gestures "
-                  @"also belong to the system. Guided Access is what removes all of these."];
+    [self addHeading:NSLocalizedString(@"What TraceLock cannot do", nil)];
+    [self addBody:NSLocalizedString(@"The Home and Sleep/Wake buttons cannot be intercepted by any app. Notification Center and Control Center edge swipes cannot be fully blocked on iOS 8 — with the status bar hidden the first swipe usually just reveals a grabber. Four and five finger iPad multitasking gestures also belong to the system. Guided Access is what removes all of these.", nil)];
 }
 
 - (UIStatusBarStyle)preferredStatusBarStyle {

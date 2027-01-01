@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Open</key>
+	<string>열기</string>
+	<key>Rotate 90°</key>
+	<string>90° 회전</string>
+	<key>Flip H</key>
+	<string>좌우 반전</string>
+	<key>Flip V</key>
+	<string>상하 반전</string>
+	<key>Reset</key>
+	<string>초기화</string>
+	<key>Help</key>
+	<string>도움말</string>
+	<key>Lock</key>
+	<string>잠금</string>
+	<key>Brightness</key>
+	<string>밝기</string>
+	<key>Contrast</key>
+	<string>대비</string>
+	<key>Opacity</key>
+	<string>불투명도</string>
+	<key>Tap Open to choose a photo.
+
+Drag to move, pinch to zoom, twist with two fingers to rotate.</key>
+	<string>열기를 탭해 사진을 선택하세요.
+
+드래그로 이동, 핀치로 확대·축소, 두 손가락으로 비틀면 회전합니다.</string>
+	<key>Nothing to lock</key>
+	<string>잠글 사진 없음</string>
+	<key>Open a photo before locking the screen.</key>
+	<string>화면을 잠그기 전에 사진을 먼저 여세요.</string>
+	<key>No photo library</key>
+	<string>사진 라이브러리 없음</string>
+	<key>This device does not expose a photo library.</key>
+	<string>이 기기에는 사진 라이브러리가 없습니다.</string>
+	<key>Nothing to open</key>
+	<string>열 파일 없음</string>
+	<key>That file was empty.</key>
+	<string>파일이 비어 있습니다.</string>
+	<key>WebP not supported</key>
+	<string>WebP 지원 없음</string>
+	<key>This build was compiled without the bundled WebP decoder.</key>
+	<string>이 빌드는 내장 WebP 디코더 없이 컴파일되었습니다.</string>
+	<key>Could not open that file</key>
+	<string>파일을 열 수 없음</string>
+	<key>TraceLock reads JPEG, PNG, GIF, TIFF and BMP, plus WebP. A corrupt or truncated file cannot be read.</key>
+	<string>TraceLock은 JPEG, PNG, GIF, TIFF, BMP, WebP를 읽을 수 있습니다. 손상되었거나 잘린 파일은 읽을 수 없습니다.</string>
+	<key>Done</key>
+	<string>완료</string>
+	<key>Tracing with the lock</key>
+	<string>잠그고 따라 그리기</string>
+	<key>Open a photo, then drag, pinch and rotate it until it sits where you want it on the screen. Tap Lock and the app raises the screen to full brightness, hides its controls, and stops responding to touch. Lay the paper on the glass and trace the lines you can see through it.</key>
+	<string>사진을 연 뒤 원하는 위치에 올 때까지 드래그, 핀치, 회전으로 조정하세요. 잠금을 탭하면 화면 밝기가 최대가 되고 조작부가 사라지며 터치에 반응하지 않습니다. 종이를 화면 위에 올리고 비쳐 보이는 선을 따라 그리세요.</string>
+	<key>Getting out of the lock</key>
+	<string>잠금 해제</string>
+	<key>Touch is disabled, so there are two ways out: shake the device, or press either volume button. Both are ignored for the first 1.5 seconds after locking, so setting the device down cannot unlock it by accident. The volume the device had before locking is restored when you unlock.</key>
+	<string>터치가 꺼져 있으므로 나가는 방법은 두 가지입니다. 기기를 흔들거나 두 볼륨 버튼 중 하나를 누르세요. 둘 다 잠근 뒤 1.5초 동안은 무시되므로 기기를 내려놓는 것만으로 잠금이 풀리지 않습니다. 잠금을 해제하면 잠그기 전 음량으로 돌아갑니다.</string>
+	<key>A true touch lock: Guided Access</key>
+	<string>완전한 터치 잠금: Guided Access</string>
+	<key>Shake and volume presses still work while locked, and an app cannot turn those off. For a hardware-level lock, use iOS Guided Access:
+
+1. Settings &gt; General &gt; Accessibility &gt; Guided Access.
+2. Turn Guided Access on and set a passcode.
+3. Open TraceLock, position the photo, and tap Lock.
+4. Triple-click the Home button and tap Start.
+5. To stop touches entirely, triple-click again, then turn Touch off under Options and resume.</key>
+	<string>잠긴 상태에서도 흔들기와 볼륨 버튼은 계속 동작하며, 앱이 이를 끌 수 없습니다. 하드웨어 수준으로 잠그려면 iOS의 Guided Access를 사용하세요:
+
+1. 설정 &gt; 일반 &gt; 손쉬운 사용 &gt; Guided Access.
+2. Guided Access를 켜고 암호를 설정합니다.
+3. TraceLock을 열어 사진 위치를 잡고 잠금을 탭합니다.
+4. 홈 버튼을 세 번 눌러 시작을 탭합니다.
+5. 터치를 완전히 막으려면 다시 세 번 누른 뒤 옵션에서 터치를 끄고 재개합니다.</string>
+	<key>What TraceLock cannot do</key>
+	<string>TraceLock이 할 수 없는 것</string>
+	<key>The Home and Sleep/Wake buttons cannot be intercepted by any app. Notification Center and Control Center edge swipes cannot be fully blocked on iOS 8 — with the status bar hidden the first swipe usually just reveals a grabber. Four and five finger iPad multitasking gestures also belong to the system. Guided Access is what removes all of these.</key>
+	<string>홈 버튼과 잠자기/깨우기 버튼은 어떤 앱도 가로챌 수 없습니다. iOS 8에서는 알림 센터와 제어 센터의 가장자리 스와이프를 완전히 막을 수 없습니다. 상태 막대가 숨겨져 있으면 첫 스와이프는 보통 손잡이만 나타납니다. iPad의 4·5손가락 멀티태스킹 동작도 시스템 것입니다. 이 모든 것을 없애는 것이 Guided Access입니다.</string>
+</dict>
+</plist>

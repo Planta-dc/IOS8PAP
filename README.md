@@ -33,6 +33,41 @@ contains no photography or generated imagery.*
 | Persistence | Transform (`NSStringFromCGAffineTransform`), image path in `NSUserDefaults`; the photo itself is written to `Documents/tracelock-photo.jpg` |
 | Safe brightness | Restored on unlock, on `applicationWillResignActive`, `applicationDidEnterBackground`, `applicationWillTerminate` (and re-applied on `applicationDidBecomeActive` if still locked) |
 
+## Languages
+
+The interface ships in English, Japanese, Korean and Chinese (both scripts), chosen by
+the device's language:
+
+| Locale | Folder |
+|---|---|
+| English | `Resources/en.lproj` |
+| 日本語 | `Resources/ja.lproj` |
+| 한국어 | `Resources/ko.lproj` |
+| 简体中文 | `Resources/zh-Hans.lproj` |
+| 繁體中文 | `Resources/zh-Hant.lproj` |
+
+Every user-visible string goes through `NSLocalizedString`, including the toolbar, the
+sliders, the empty state, the alerts, the Help screen, and `NSPhotoLibraryUsageDescription`
+via `InfoPlist.strings`. The *key* is the English sentence, so a missing translation falls
+back to English rather than to a bare identifier.
+
+`.strings` files here are XML property lists. iOS reads them like any other `.strings`,
+and it means `Tests/l10n/check_strings.py` can validate them with `plistlib` on Linux — no
+`plutil`, no Mac. That check runs before the build and fails on:
+
+- a key used in the source but absent from `en.lproj`
+- a key present in English but missing from, or left over in, another language
+- an empty value, an unreadable file, or an `InfoPlist.strings` key the plist lacks
+
+Adding a language: copy `en.lproj`, translate the values, keep the keys untouched, add the
+locale to `CFBundleLocalizations` in `Resources/Info.plist`. The check will tell you if you
+dropped a key.
+
+**The four translations were written by me, not by native speakers.** They read
+naturally as far as I can judge, but the iOS menu names inside the Guided Access
+instructions are the part most likely to disagree with what a given device actually shows,
+so check those on hardware before trusting them.
+
 ## Project tree
 
 ```
@@ -49,11 +84,15 @@ contains no photography or generated imagery.*
 ├── HelpViewController.h / .m     Guided Access explainer
 ├── WebPImage.h / .m              In-memory WebP decode (no temp file, no JPEG pass)
 ├── vendor/libwebp/               libwebp's decoder, vendored as C source (BSD-3-Clause)
-├── Tests/webp/                   decode_test.c + two .webp fixtures used by CI
+├── Tests/
+│   ├── webp/                     decode_test.c + two .webp fixtures used by CI
+│   └── l10n/check_strings.py     Verifies every locale mirrors the source
 ├── Resources/
 │   ├── Info.plist                Bundle id, icons, orientations, usage strings
 │   ├── Icon*.png                 App icon, 15 sizes (57…180)
-│   └── Default*.png              Launch images, 9 sizes, flat colour (no artwork)
+│   ├── Default*.png              Launch images, 9 sizes, flat colour (no artwork)
+│   └── {en,ja,ko,zh-Hans,zh-Hant}.lproj
+│                                 Translated strings + localised Info.plist text
 ├── tools/
 │   ├── make-assets.sh            Draws the icons and launch images (ImageMagick)
 │   └── make-preview.sh           Draws docs/preview.png, the picture above

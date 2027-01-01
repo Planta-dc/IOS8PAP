@@ -131,8 +131,9 @@ static const CGFloat kMaxPhotoScale = 10.0;
     [self.view addSubview:self.traceImageView];
 
     self.emptyLabel = [[UILabel alloc] initWithFrame:CGRectZero];
-    self.emptyLabel.text = @"Tap Open to choose a photo.\n\nDrag to move, pinch to zoom, "
-                            @"twist with two fingers to rotate.";
+    self.emptyLabel.text =
+        NSLocalizedString(@"Tap Open to choose a photo.\n\nDrag to move, pinch to zoom, "
+                          @"twist with two fingers to rotate.", nil);
     self.emptyLabel.numberOfLines = 0;
     self.emptyLabel.textAlignment = NSTextAlignmentCenter;
     self.emptyLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
@@ -153,21 +154,33 @@ static const CGFloat kMaxPhotoScale = 10.0;
     self.buttonStrip.alwaysBounceHorizontal = YES;
     [self.toolbarView addSubview:self.buttonStrip];
 
-    [self addToolbarButtonWithTitle:@"Open" action:@selector(openPhotoTapped:) highlighted:NO];
-    [self addToolbarButtonWithTitle:@"Rotate 90°" action:@selector(rotateTapped:) highlighted:NO];
-    [self addToolbarButtonWithTitle:@"Flip H" action:@selector(flipHorizontalTapped:) highlighted:NO];
-    [self addToolbarButtonWithTitle:@"Flip V" action:@selector(flipVerticalTapped:) highlighted:NO];
-    [self addToolbarButtonWithTitle:@"Reset" action:@selector(resetTapped:) highlighted:NO];
-    [self addToolbarButtonWithTitle:@"Help" action:@selector(helpTapped:) highlighted:NO];
-    self.lockButton = [self addToolbarButtonWithTitle:@"Lock"
+    [self addToolbarButtonWithTitle:NSLocalizedString(@"Open", nil)
+                                 action:@selector(openPhotoTapped:)
+                            highlighted:NO];
+    [self addToolbarButtonWithTitle:NSLocalizedString(@"Rotate 90°", nil)
+                                 action:@selector(rotateTapped:)
+                            highlighted:NO];
+    [self addToolbarButtonWithTitle:NSLocalizedString(@"Flip H", nil)
+                                 action:@selector(flipHorizontalTapped:)
+                            highlighted:NO];
+    [self addToolbarButtonWithTitle:NSLocalizedString(@"Flip V", nil)
+                                 action:@selector(flipVerticalTapped:)
+                            highlighted:NO];
+    [self addToolbarButtonWithTitle:NSLocalizedString(@"Reset", nil)
+                                 action:@selector(resetTapped:)
+                            highlighted:NO];
+    [self addToolbarButtonWithTitle:NSLocalizedString(@"Help", nil)
+                                 action:@selector(helpTapped:)
+                            highlighted:NO];
+    self.lockButton = [self addToolbarButtonWithTitle:NSLocalizedString(@"Lock", nil)
                                                action:@selector(lockTapped:)
                                           highlighted:YES];
 
-    self.brightnessLabel = [self addSliderLabel:@"Brightness"];
+    self.brightnessLabel = [self addSliderLabel:NSLocalizedString(@"Brightness", nil)];
     self.brightnessSlider = [self addSliderWithMin:-1.0 max:1.0 value:0.0 action:@selector(brightnessChanged:)];
-    self.contrastLabel = [self addSliderLabel:@"Contrast"];
+    self.contrastLabel = [self addSliderLabel:NSLocalizedString(@"Contrast", nil)];
     self.contrastSlider = [self addSliderWithMin:-1.0 max:1.0 value:0.0 action:@selector(contrastChanged:)];
-    self.opacityLabel = [self addSliderLabel:@"Opacity"];
+    self.opacityLabel = [self addSliderLabel:NSLocalizedString(@"Opacity", nil)];
     self.opacitySlider = [self addSliderWithMin:0.1 max:1.0 value:1.0 action:@selector(opacityChanged:)];
 }
 
@@ -485,8 +498,8 @@ shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)otherG
 
 - (void)openPhotoTapped:(id)sender {
     if (![UIImagePickerController isSourceTypeAvailable:UIImagePickerControllerSourceTypePhotoLibrary]) {
-        [self presentMessageWithTitle:@"No photo library"
-                              message:@"This device does not expose a photo library."];
+        [self presentMessageWithTitle:NSLocalizedString(@"No photo library", nil)
+                              message:NSLocalizedString(@"This device does not expose a photo library.", nil)];
         return;
     }
 
@@ -531,8 +544,8 @@ didFinishPickingMediaWithInfo:(NSDictionary *)info {
 
 - (void)openImageData:(NSData *)data {
     if (data.length == 0) {
-        [self presentMessageWithTitle:@"Nothing to open"
-                              message:@"That file was empty."];
+        [self presentMessageWithTitle:NSLocalizedString(@"Nothing to open", nil)
+                              message:NSLocalizedString(@"That file was empty.", nil)];
         return;
     }
 
@@ -554,14 +567,11 @@ didFinishPickingMediaWithInfo:(NSDictionary *)info {
         dispatch_async(dispatch_get_main_queue(), ^{
             if (decoded == nil) {
                 if (decoderMissing) {
-                    [self presentMessageWithTitle:@"WebP not supported"
-                                          message:@"This build was compiled without "
-                                                   "the bundled WebP decoder."];
+                    [self presentMessageWithTitle:NSLocalizedString(@"WebP not supported", nil)
+                                          message:NSLocalizedString(@"This build was compiled without the bundled WebP decoder.", nil)];
                 } else {
-                    [self presentMessageWithTitle:@"Could not open that file"
-                                          message:@"TraceLock reads JPEG, PNG, GIF, "
-                                                   "TIFF and BMP, plus WebP. A corrupt "
-                                                   "or truncated file cannot be read."];
+                    [self presentMessageWithTitle:NSLocalizedString(@"Could not open that file", nil)
+                                          message:NSLocalizedString(@"TraceLock reads JPEG, PNG, GIF, TIFF and BMP, plus WebP. A corrupt or truncated file cannot be read.", nil)];
                 }
                 return;
             }
@@ -668,8 +678,8 @@ didFinishPickingMediaWithInfo:(NSDictionary *)info {
         return;
     }
     if (self.traceImageView.sourceImage == nil) {
-        [self presentMessageWithTitle:@"Nothing to lock"
-                              message:@"Open a photo before locking the screen."];
+        [self presentMessageWithTitle:NSLocalizedString(@"Nothing to lock", nil)
+                              message:NSLocalizedString(@"Open a photo before locking the screen.", nil)];
         return;
     }
 
