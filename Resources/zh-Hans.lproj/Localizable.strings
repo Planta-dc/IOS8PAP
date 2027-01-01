@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Open</key>
+	<string>打开</string>
+	<key>Rotate 90°</key>
+	<string>旋转 90°</string>
+	<key>Flip H</key>
+	<string>水平翻转</string>
+	<key>Flip V</key>
+	<string>垂直翻转</string>
+	<key>Reset</key>
+	<string>重置</string>
+	<key>Help</key>
+	<string>帮助</string>
+	<key>Lock</key>
+	<string>锁定</string>
+	<key>Brightness</key>
+	<string>亮度</string>
+	<key>Contrast</key>
+	<string>对比度</string>
+	<key>Opacity</key>
+	<string>不透明度</string>
+	<key>Tap Open to choose a photo.
+
+Drag to move, pinch to zoom, twist with two fingers to rotate.</key>
+	<string>点按“打开”选择照片。
+
+拖移可移动，捏合可缩放，双指转动可旋转。</string>
+	<key>Nothing to lock</key>
+	<string>无法锁定</string>
+	<key>Open a photo before locking the screen.</key>
+	<string>锁定屏幕前请先打开一张照片。</string>
+	<key>No photo library</key>
+	<string>没有照片图库</string>
+	<key>This device does not expose a photo library.</key>
+	<string>此设备没有照片图库。</string>
+	<key>Nothing to open</key>
+	<string>没有可打开的文件</string>
+	<key>That file was empty.</key>
+	<string>该文件为空。</string>
+	<key>WebP not supported</key>
+	<string>不支持 WebP</string>
+	<key>This build was compiled without the bundled WebP decoder.</key>
+	<string>此版本编译时未包含内置 WebP 解码器。</string>
+	<key>Could not open that file</key>
+	<string>无法打开该文件</string>
+	<key>TraceLock reads JPEG, PNG, GIF, TIFF and BMP, plus WebP. A corrupt or truncated file cannot be read.</key>
+	<string>TraceLock 可读取 JPEG、PNG、GIF、TIFF、BMP 和 WebP。损坏或被截断的文件无法读取。</string>
+	<key>Done</key>
+	<string>完成</string>
+	<key>Tracing with the lock</key>
+	<string>锁定后描摹</string>
+	<key>Open a photo, then drag, pinch and rotate it until it sits where you want it on the screen. Tap Lock and the app raises the screen to full brightness, hides its controls, and stops responding to touch. Lay the paper on the glass and trace the lines you can see through it.</key>
+	<string>打开一张照片，然后拖移、捏合、转动，把它放到屏幕上想要的位置。点一下“锁定”，屏幕会调到最亮、隐藏所有控件，并且不再响应触摸。把纸放在屏幕上，描出透过来的线条。</string>
+	<key>Getting out of the lock</key>
+	<string>解除锁定</string>
+	<key>Touch is disabled, so there are two ways out: shake the device, or press either volume button. Both are ignored for the first 1.5 seconds after locking, so setting the device down cannot unlock it by accident. The volume the device had before locking is restored when you unlock.</key>
+	<string>触摸已被关闭，所以有两种退出方式：摇晃设备，或按任一音量键。锁定后的前 1.5 秒内两者都会被忽略，因此把设备放下不会意外解锁。解锁后会恢复锁定前的音量。</string>
+	<key>A true touch lock: Guided Access</key>
+	<string>真正的触控锁定：引导式访问</string>
+	<key>Shake and volume presses still work while locked, and an app cannot turn those off. For a hardware-level lock, use iOS Guided Access:
+
+1. Settings &gt; General &gt; Accessibility &gt; Guided Access.
+2. Turn Guided Access on and set a passcode.
+3. Open TraceLock, position the photo, and tap Lock.
+4. Triple-click the Home button and tap Start.
+5. To stop touches entirely, triple-click again, then turn Touch off under Options and resume.</key>
+	<string>锁定期间摇晃和音量键仍然有效，任何 App 都无法关闭它们。要做到硬件层面的锁定，请使用 iOS 的引导式访问：
+
+1. 设置 &gt; 通用 &gt; 辅助功能 &gt; 引导式访问。
+2. 打开引导式访问并设置密码。
+3. 打开 TraceLock，摆好照片，点按“锁定”。
+4. 连按三次主屏幕按钮，点按“开始”。
+5. 要完全停止触摸，再次连按三次，在“选项”里关闭触摸后继续。</string>
+	<key>What TraceLock cannot do</key>
+	<string>TraceLock 做不到的事</string>
+	<key>The Home and Sleep/Wake buttons cannot be intercepted by any app. Notification Center and Control Center edge swipes cannot be fully blocked on iOS 8 — with the status bar hidden the first swipe usually just reveals a grabber. Four and five finger iPad multitasking gestures also belong to the system. Guided Access is what removes all of these.</key>
+	<string>主屏幕按钮和睡眠/唤醒按钮任何 App 都无法拦截。iOS 8 上无法完全阻止通知中心和控制中心的边缘滑动——状态栏隐藏时，第一次滑动通常只会露出一个抓手。iPad 的四指和五指多任务手势也属于系统。引导式访问可以消除以上全部。</string>
+</dict>
+</plist>

@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Open</key>
+	<string>開く</string>
+	<key>Rotate 90°</key>
+	<string>90°回転</string>
+	<key>Flip H</key>
+	<string>左右反転</string>
+	<key>Flip V</key>
+	<string>上下反転</string>
+	<key>Reset</key>
+	<string>リセット</string>
+	<key>Help</key>
+	<string>ヘルプ</string>
+	<key>Lock</key>
+	<string>ロック</string>
+	<key>Brightness</key>
+	<string>明るさ</string>
+	<key>Contrast</key>
+	<string>コントラスト</string>
+	<key>Opacity</key>
+	<string>不透明度</string>
+	<key>Tap Open to choose a photo.
+
+Drag to move, pinch to zoom, twist with two fingers to rotate.</key>
+	<string>「開く」をタップして写真を選びます。
+
+ドラッグで移動、ピンチで拡大縮小、2本指でひねると回転します。</string>
+	<key>Nothing to lock</key>
+	<string>ロックできません</string>
+	<key>Open a photo before locking the screen.</key>
+	<string>画面をロックする前に写真を開いてください。</string>
+	<key>No photo library</key>
+	<string>写真ライブラリがありません</string>
+	<key>This device does not expose a photo library.</key>
+	<string>この端末には写真ライブラリがありません。</string>
+	<key>Nothing to open</key>
+	<string>開くファイルがありません</string>
+	<key>That file was empty.</key>
+	<string>ファイルが空でした。</string>
+	<key>WebP not supported</key>
+	<string>WebP に対応していません</string>
+	<key>This build was compiled without the bundled WebP decoder.</key>
+	<string>このビルドは同梱の WebP デコーダなしでコンパイルされています。</string>
+	<key>Could not open that file</key>
+	<string>ファイルを開けませんでした</string>
+	<key>TraceLock reads JPEG, PNG, GIF, TIFF and BMP, plus WebP. A corrupt or truncated file cannot be read.</key>
+	<string>TraceLock は JPEG、PNG、GIF、TIFF、BMP と WebP を読み込めます。破損または途中で切れたファイルは読み込めません。</string>
+	<key>Done</key>
+	<string>完了</string>
+	<key>Tracing with the lock</key>
+	<string>ロックしてなぞる</string>
+	<key>Open a photo, then drag, pinch and rotate it until it sits where you want it on the screen. Tap Lock and the app raises the screen to full brightness, hides its controls, and stops responding to touch. Lay the paper on the glass and trace the lines you can see through it.</key>
+	<string>写真を開き、画面上の好きな位置に来るまでドラッグ・ピンチ・回転で調整します。ロックをタップすると画面が最大の明るさになり、操作部が隠れ、タッチに反応しなくなります。紙を画面に重ね、透けて見える線をなぞってください。</string>
+	<key>Getting out of the lock</key>
+	<string>ロックの解除</string>
+	<key>Touch is disabled, so there are two ways out: shake the device, or press either volume button. Both are ignored for the first 1.5 seconds after locking, so setting the device down cannot unlock it by accident. The volume the device had before locking is restored when you unlock.</key>
+	<string>タッチは無効なので、解除方法は2つあります。端末を振るか、どちらかの音量ボタンを押します。どちらもロック直後の1.5秒間は無視されるため、端末を置いただけで解除されることはありません。解除すると、ロック前の音量に戻ります。</string>
+	<key>A true touch lock: Guided Access</key>
+	<string>完全なタッチロック：アクセスガイド</string>
+	<key>Shake and volume presses still work while locked, and an app cannot turn those off. For a hardware-level lock, use iOS Guided Access:
+
+1. Settings &gt; General &gt; Accessibility &gt; Guided Access.
+2. Turn Guided Access on and set a passcode.
+3. Open TraceLock, position the photo, and tap Lock.
+4. Triple-click the Home button and tap Start.
+5. To stop touches entirely, triple-click again, then turn Touch off under Options and resume.</key>
+	<string>ロック中でも端末を振る操作と音量ボタンは有効で、アプリ側からは無効にできません。ハードウェアレベルでロックするには、iOS のアクセスガイドを使います：
+
+1. 設定 &gt; 一般 &gt; アクセシビリティ &gt; アクセスガイド。
+2. アクセスガイドをオンにし、パスコードを設定します。
+3. TraceLock を開き、写真の位置を決めてロックをタップします。
+4. ホームボタンを3回押し、「開始」をタップします。
+5. タッチを完全に止めるには、もう一度3回押し、「オプション」でタッチをオフにして再開します。</string>
+	<key>What TraceLock cannot do</key>
+	<string>TraceLock にできないこと</string>
+	<key>The Home and Sleep/Wake buttons cannot be intercepted by any app. Notification Center and Control Center edge swipes cannot be fully blocked on iOS 8 — with the status bar hidden the first swipe usually just reveals a grabber. Four and five finger iPad multitasking gestures also belong to the system. Guided Access is what removes all of these.</key>
+	<string>ホームボタンとスリープ/スリープ解除ボタンは、どのアプリも横取りできません。iOS 8 では通知センターとコントロールセンターの画面端スワイプを完全には止められません（ステータスバーが隠れている場合、1回目のスワイプはたいてい取っ手が出るだけです）。iPad の4本指・5本指のマルチタスク操作もシステム側のものです。これらすべてを取り除くのがアクセスガイドです。</string>
+</dict>
+</plist>

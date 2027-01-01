@@ -421,3 +421,26 @@ The one thing this cannot replace: an entry point. The photo library never offer
 format the system cannot read, so the file has to arrive from another app — "Open in"
 via `CFBundleDocumentTypes` (plus a `UTImportedTypeDeclarations` entry so iOS recognises
 `.webp`), then `application:openURL:options:` and its iOS 8 counterpart.
+
+## Localising without Xcode
+
+No storyboards and no Xcode means localisation is just files and a macro:
+
+1. **Wrap every user-visible literal** in `NSLocalizedString(@"English text", nil)`. Using
+   the English sentence as the key means a missing translation degrades to English
+   instead of showing `TOOLBAR_LOCK`.
+2. **`Resources/<locale>.lproj/Localizable.strings`** — `en`, `ja`, `ko`, `zh-Hans`,
+   `zh-Hant`. Theos copies `Resources/` into the bundle, subdirectories included, so the
+   `.lproj` folders land where `CFBundle` looks for them.
+3. **`InfoPlist.strings`** in each `.lproj` for `NSPhotoLibraryUsageDescription`: the
+   permission prompt is read per language, and it silently falls back to English if the
+   key is missing.
+4. **Author the `.strings` as XML property lists.** iOS reads them like any `.strings`,
+   and it makes them verifiable on Linux with Python's `plistlib` — no `plutil`, no Mac,
+   no binary blobs in git.
+5. **Check it mechanically.** `Tests/l10n/check_strings.py` compares every locale against
+   `en.lproj` and against the keys actually used in the sources, then CI reopens the
+   built `TraceLock.app` and asserts each `.lproj` is present and parses.
+6. **Translate the layout risk, not just the words.** CJK labels are wide: the toolbar is
+   a horizontal `UIScrollView` for that reason, and the Help screen uses
+   `sizeThatFits:` per label instead of fixed heights.

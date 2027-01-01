@@ -343,6 +343,12 @@ jobs:
           print('icons/launch images: all present')
           PY
 
+      - name: The translations agree with the source
+        run: |
+          set -euo pipefail
+          python3 Tests/l10n/check_strings.py
+          echo "::notice title=Localisations::$(ls -d Resources/*.lproj | xargs -n1 basename | tr '\n' ' ')"
+
       # iOS 8 has no WebP decoder, so the app carries one: libwebp's decoder is
       # vendored as C source and compiled in. This builds those exact sources for
       # the runner and decodes real files with them, which catches a missing
@@ -597,6 +603,45 @@ jobs:
                 % (target, ' '.join(found), target))
           if 'armv7' in found or 'armv7s' in found:
               print('OK: 32-bit slices present -- this package runs on armv7/armv7s devices')
+          PY
+
+      - name: The localisations reached the app bundle
+        run: |
+          set -euo pipefail
+          APP="$(find .theos -type d -name 'TraceLock.app' 2>/dev/null | head -n1 || true)"
+          if [ -z "$APP" ]; then
+            echo "::error::No TraceLock.app found in .theos/"
+            exit 1
+          fi
+          echo "==> $APP"
+          found=$(cd "$APP" && ls -d *.lproj 2>/dev/null | sort | tr '\n' ' ')
+          echo "lproj directories: ${found:-none}"
+          python3 - "$APP" <<'PY'
+          import pathlib, plistlib, sys
+
+          app = pathlib.Path(sys.argv[1])
+          wanted = {'en', 'ja', 'ko', 'zh-Hans', 'zh-Hant'}
+          present = {p.name[:-len('.lproj')] for p in app.glob('*.lproj')}
+          missing = sorted(wanted - present)
+          problems = []
+          for locale in sorted(wanted & present):
+              table = app / (locale + '.lproj') / 'Localizable.strings'
+              if not table.exists():
+                  problems.append(locale + ': Localizable.strings missing')
+                  continue
+              with open(table, 'rb') as handle:
+                  strings = plistlib.load(handle)      # iOS reads this as a plist
+              if not strings:
+                  problems.append(locale + ': empty table')
+              print('  %-8s %3d strings' % (locale, len(strings)))
+          if missing:
+              print('::error::localisations missing from the bundle: ' + ', '.join(missing))
+              sys.exit(1)
+          if problems:
+              print('::error::' + '; '.join(problems))
+              sys.exit(1)
+          print('::notice title=Localisations in the bundle::' + ', '.join(sorted(present))
+                + ' -- each Localizable.strings parses as a plist')
           PY
 
       - name: The binary really contains the WebP decoder
